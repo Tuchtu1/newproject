@@ -1,0 +1,305 @@
+/* SBPAC × Phubodin CIS — shared client runtime */
+(function () {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  const App = {
+    url(path = "") {
+      return window.APP.base + String(path).replace(/^\//, "");
+    },
+
+    csrf() {
+      return {
+        name: $('meta[name="csrf-name"]')?.content,
+        hash: $('meta[name="csrf-hash"]')?.content,
+      };
+    },
+
+    async api(path, opts = {}) {
+      const headers = Object.assign({ "X-Requested-With": "XMLHttpRequest", Accept: "application/json" }, opts.headers || {});
+      if (opts.method && opts.method !== "GET") headers["X-CSRF-TOKEN"] = App.csrf().hash;
+      if (opts.json !== undefined) {
+        headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(opts.json);
+      }
+      const res = await fetch(App.url(path), Object.assign({}, opts, { headers, credentials: "same-origin" }));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || data.message || "เกิดข้อผิดพลาด (" + res.status + ")");
+      return data;
+    },
+
+    /* จำนวนแบบสำรวจที่ค้างซิงก์ในเครื่องนี้ (IndexedDB ของโหมดออฟไลน์) */
+    offlineCount() {
+      return new Promise((resolve) => {
+        if (!window.indexedDB) return resolve(0);
+        const req = indexedDB.open("sbpac_offline_cis", 1);
+        req.onupgradeneeded = (e) => { const db = e.target.result; if (!db.objectStoreNames.contains("pending_surveys")) db.createObjectStore("pending_surveys", { keyPath: "local_uuid" }); };
+        req.onerror = () => resolve(0);
+        req.onsuccess = () => {
+          try { const c = req.result.transaction("pending_surveys", "readonly").objectStore("pending_surveys").count(); c.onsuccess = () => resolve(c.result); c.onerror = () => resolve(0); }
+          catch (_e) { resolve(0); }
+        };
+      });
+    },
+
+    nf(n, d = 0) {
+      return Number(n || 0).toLocaleString("th-TH", { minimumFractionDigits: d, maximumFractionDigits: d });
+    },
+
+    /* ---------- theme / layout ---------- */
+    isDark() {
+      return document.documentElement.classList.contains("dark");
+    },
+    toggleTheme() {
+      App.setUI({ mode: App.isDark() ? "light" : "dark" });
+    },
+
+    /* ---------- ธีมที่ผู้ใช้ปรับเอง (เก็บในเครื่องนี้) ---------- */
+    /* ค่าตั้งต้นมาจากองค์กร (ผู้ดูแลเลือก) — ผู้ใช้เก็บเฉพาะค่าที่ตนเปลี่ยนเอง ใน 'ui-pref'
+       จึงเห็นชุดดีไซน์ใหม่ทันทีเมื่อผู้ดูแลเปลี่ยน */
+    org() {
+      return window.UI_ORG || { preset: "civic", motion: "subtle", lock: false, bar: "brand", defaults: { mode: "auto", accent: "navy", custom: "#1f3c88", tone: "warm", side: "brand", radius: "normal", size: "md", motion: "" } };
+    },
+    getPref() {
+      let p = {};
+      try { p = JSON.parse(localStorage.getItem("ui-pref") || "{}"); } catch (e) {}
+      if (!p.mode && localStorage.getItem("theme")) p.mode = localStorage.getItem("theme");
+      if (App.org().lock) p = { mode: p.mode, motion: p.motion };
+      return p;
+    },
+    getUI() {
+      const u = Object.assign({}, App.org().defaults);
+      Object.entries(App.getPref()).forEach(([k, v]) => { if (v) u[k] = v; });
+      return u;
+    },
+    applyUI(u) {
+      const d = document.documentElement;
+      const wasDark = d.classList.contains("dark");
+      const prevSig = (wasDark ? "d" : "l") + (d.dataset.tone || "warm");
+      const dark = u.mode === "dark" || (u.mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+      d.classList.toggle("dark", dark);
+      d.dataset.accent = u.accent; d.dataset.tone = u.tone; d.dataset.side = u.side; d.dataset.radius = u.radius; d.dataset.size = u.size;
+      const om = App.org().motion;
+      d.dataset.motion = u.motion === "off" || (om !== "off" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "off" : om;
+      if (u.accent === "custom" && /^#[0-9a-f]{6}$/i.test(u.custom)) {
+        d.style.setProperty("--accent-base", u.custom);
+        d.style.setProperty("--ink-custom", App.inkFor(u.custom));
+        d.dataset.ink = App.inkFor(u.custom) === "#ffffff" ? "light" : "dark";
+      } else {
+        d.style.removeProperty("--accent-base");
+        d.style.removeProperty("--ink-custom");
+        delete d.dataset.ink;
+      }
+      const meta = document.querySelector('meta[name="theme-color"]:not([media])');
+      if (meta) meta.content = getComputedStyle(d).getPropertyValue("--bg").trim();
+      // วาดกราฟ/แผนที่ใหม่เฉพาะเมื่อโหมดหรือโทนพื้นหลังเปลี่ยน (สีหลักไม่กระทบกราฟ) — ลดอาการหน้าค้าง
+      if ((dark ? "d" : "l") + u.tone === prevSig) return;
+
+      clearTimeout(App._tc);
+      App._tc = setTimeout(() => document.dispatchEvent(new CustomEvent("themechange", { detail: { dark, changed: dark !== wasDark } })), 120);
+    },
+    setUI(patch) {
+      const p = Object.assign(App.getPref(), patch);
+      localStorage.setItem("ui-pref", JSON.stringify(p));
+      if (p.mode) localStorage.setItem("theme", p.mode === "auto" ? "" : p.mode);
+      const u = App.getUI();
+      App.applyUI(u);
+      return u;
+    },
+    /* สีพื้นอ่อนเกินไป → ใช้ตัวอักษรเข้มบนปุ่ม เพื่อให้ยังอ่านออก */
+    inkFor(hex) {
+      const n = parseInt(hex.slice(1), 16);
+      const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+      const L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+      return (1.05 / (L + 0.05)) >= 4.5 ? "#ffffff" : "#111318";
+    },
+    toggleRail() {
+      const on = document.documentElement.classList.toggle("rail");
+      localStorage.setItem("rail", on ? "1" : "0");
+      setTimeout(() => window.dispatchEvent(new Event("resize")), 320);
+    },
+    toggleWarRoom() {
+      const on = document.documentElement.classList.toggle("warroom");
+      if (on) {
+        if (!App.isDark()) { App.toggleTheme(); App._wrLight = true; }
+        document.documentElement.requestFullscreen?.().catch(() => {});
+        App.toast("เข้าสู่โหมด War-Room — กด Esc หรือปุ่มด้านล่างเพื่อออก", "info");
+      } else {
+        if (App._wrLight) { App.toggleTheme(); App._wrLight = false; }
+        if (document.fullscreenElement) document.exitFullscreen?.();
+      }
+      setTimeout(() => window.dispatchEvent(new Event("resize")), 350);
+    },
+
+    /* ---------- toast ---------- */
+    toast(msg, type = "info", ms = 4200) {
+      const wrap = $("#toasts");
+      if (!wrap) return;
+      const color = { success: "#0aac23", error: "#dc3c3d", info: "#d4af37", warn: "#fbb315" }[type] || "#d4af37";
+      const el = document.createElement("div");
+      el.className = "toast pointer-events-auto animate-fade-up";
+      el.innerHTML = `<span class="mt-1 w-2.5 h-2.5 rounded-full shrink-0" style="background:${color};box-shadow:0 0 0 4px ${color}33"></span><div class="flex-1"></div>`;
+      el.lastChild.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.transition = "opacity .4s, transform .4s";
+        el.style.opacity = "0";
+        el.style.transform = "translateY(-8px)";
+        setTimeout(() => el.remove(), 400);
+      }, ms);
+    },
+
+    /* ---------- animated numbers ---------- */
+    countUp(el) {
+      const target = parseFloat(el.dataset.count);
+      const dec = parseInt(el.dataset.dec || "0", 10);
+      const suffix = el.dataset.suffix || "";
+      const mo = App.motionLevel();
+      const dur = mo === "off" ? 1 : parseInt(el.dataset.dur || (mo === "lively" ? "2000" : "1600"), 10);
+      const start = performance.now();
+      const ease = (t) => 1 - Math.pow(1 - t, 4);
+      const tick = (now) => {
+        const p = Math.min(1, (now - start) / dur);
+        el.textContent = App.nf(target * ease(p), dec) + suffix;
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    },
+
+    /* scroll reveal + count up + progress bars when visible */
+    observe(root = document) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          let k = 0;
+          entries.forEach((e) => {
+            if (!e.isIntersecting) return;
+            const el = e.target;
+            // ชิ้นที่โผล่พร้อมกันค่อย ๆ ปรากฏต่อกัน (stagger) แล้วล้างดีเลย์ เพื่อไม่ให้หน่วง hover
+            if (el.classList.contains("reveal") && App.motionLevel() !== "off") {
+              const delay = Math.min(k++, 8) * (App.motionLevel() === "lively" ? 90 : 70);
+              if (delay) {
+                el.style.transitionDelay = delay + "ms";
+                setTimeout(() => { el.style.transitionDelay = ""; }, delay + 700);
+              }
+            }
+            el.classList.add("in");
+            if (el.dataset.count !== undefined) App.countUp(el);
+            if (el.dataset.width !== undefined) el.style.width = el.dataset.width;
+            if (el.dataset.height !== undefined) el.style.height = el.dataset.height;
+            io.unobserve(el);
+          });
+        },
+        { threshold: 0.12 }
+      );
+      $$(".reveal, [data-count], [data-width], [data-height]", root).forEach((el) => io.observe(el));
+    },
+
+    /* ---------- network status ---------- */
+    renderNet() {
+      $$(".net-pill").forEach((p) => {
+        const on = navigator.onLine;
+        p.innerHTML = on
+          ? '<span class="live-dot inline-block w-2 h-2 rounded-full" style="background:#12a32b"></span> ออนไลน์'
+          : '<span class="inline-block w-2 h-2 rounded-full" style="background:#dc3c3d"></span> ออฟไลน์';
+      });
+    },
+
+    clock() {
+      const el = $("#live-clock");
+      if (!el) return;
+      const f = () => {
+        el.textContent = new Date().toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "medium" });
+      };
+      f();
+      setInterval(f, 1000);
+    },
+  };
+
+  window.App = App;
+
+  /* โหมด "ตามระบบ": เปลี่ยนตามเครื่องทันที */
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { if (App.getUI().mode === "auto") App.applyUI(App.getUI()); });
+
+  /* แผงปรับแต่งหน้าตา (Alpine) */
+  window.themePanel = () => ({
+    open: false,
+    ui: App.getUI(),
+    set(k, v) { this.ui = App.setUI({ [k]: v }); },
+    pickCustom(v) { this.ui = App.setUI({ accent: "custom", custom: v }); },
+    reset() { localStorage.removeItem("ui-pref"); localStorage.removeItem("ui"); localStorage.removeItem("theme"); this.ui = App.setUI({}); App.toast("คืนค่าตามที่ผู้ดูแลระบบกำหนดแล้ว", "success"); },
+    locked: App.org().lock,
+  });
+  window.$q = $;
+  window.$qa = $$;
+
+  /* ---------- อนิเมชันระดับ "เต็มที่" (ผู้ดูแลเลือกใน ตั้งค่า → รูปแบบหน้าตา) ---------- */
+  App.motionLevel = () => document.documentElement.dataset.motion || "subtle";
+  App.initMotion = () => {
+    const d = document.documentElement;
+    // ลำดับเมนูสำหรับอนิเมชันเลื่อนเข้า
+    $$("#sidebar .nav-link").forEach((a, i) => a.style.setProperty("--i", i));
+    if (App.motionLevel() !== "lively") return;
+
+    // ระลอกคลื่นเมื่อกดปุ่ม
+    document.addEventListener("pointerdown", (e) => {
+      const t = e.target.closest(".btn,.btn-primary,.btn-ghost,.btn-gold,.btn-forest,.chip,.nav-link,.bottom-link,.lg-item,.tp-opt");
+      if (!t || App.motionLevel() !== "lively") return;
+      const r = t.getBoundingClientRect(), size = Math.max(r.width, r.height) * 2.2;
+      const s = document.createElement("span");
+      s.className = "ripple";
+      s.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - r.left - size / 2}px;top:${e.clientY - r.top - size / 2}px`;
+      t.appendChild(s);
+      setTimeout(() => t.contains(s) && t.removeChild(s), 650);
+    }, { passive: true });
+
+    // เปลี่ยนหน้าแบบเฟด
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest("a[href]");
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (a.target && a.target !== "_self") return;
+      if (a.hasAttribute("download") || a.dataset.noFade !== undefined) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return;
+      if (/export|csv|print|logout|\.(pdf|xlsx?|zip)$/i.test(url.pathname + url.search)) return;
+      e.preventDefault();
+      d.classList.add("leaving");
+      setTimeout(() => { location.href = a.href; }, 180);
+      setTimeout(() => d.classList.toggle("leaving", false), 1500);
+    });
+    window.addEventListener("pageshow", () => d.classList.toggle("leaving", false));
+
+    // แถบความคืบหน้าการเลื่อน + ปุ่มกลับขึ้นบน
+    const bar = document.createElement("div");
+    bar.id = "scroll-progress";
+    const top = document.createElement("button");
+    top.id = "to-top"; top.type = "button"; top.setAttribute("aria-label", "กลับขึ้นด้านบน");
+    top.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="m18 15-6-6-6 6"/></svg>';
+    top.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+    document.body.append(bar, top);
+    let raf = 0;
+    const onScroll = () => {
+      raf = 0;
+      const h = document.documentElement.scrollHeight - innerHeight;
+      bar.style.setProperty("--p", h > 0 ? Math.min(1, scrollY / h) : 0);
+      top.classList.toggle("show", scrollY > 600);
+    };
+    window.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(onScroll); }, { passive: true });
+    onScroll();
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    App.initMotion();
+    App.observe();
+    App.renderNet();
+    App.clock();
+  });
+  window.addEventListener("online", () => { App.renderNet(); App.toast("กลับมาออนไลน์แล้ว", "success"); });
+  window.addEventListener("offline", () => { App.renderNet(); App.toast("ขาดการเชื่อมต่อ — ระบบสำรวจออฟไลน์ยังใช้งานได้", "warn"); });
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && document.documentElement.classList.contains("warroom")) App.toggleWarRoom();
+  });
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register(App.url("sw.js"), { updateViaCache: "none" }).catch(() => {}));
+  }
+})();

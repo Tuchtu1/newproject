@@ -1,0 +1,29 @@
+{
+    "name": "sbpac-phubodin-cis",
+    "version": "1.0.0",
+    "description": "## What is CodeIgniter?",
+    "directories": {
+        "test": "tests"
+    },
+    "scripts": {
+        "dev": "tailwindcss -i ./resources/css/app.css -o ./public/assets/css/app.css --watch",
+        "build": "tailwindcss -i ./resources/css/app.css -o ./public/assets/css/app.css --minify"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "devDependencies": {
+        "@tailwindcss/forms": "^0.5.11",
+        "@tailwindcss/typography": "^0.5.20",
+        "autoprefixer": "^10.7.1",
+        "postcss": "^8.5.34",
+        "tailwindcss": "3.4"
+    },
+    "dependencies": {
+        "@fontsource/prompt": "^5.3.0",
+        "@fontsource/sarabun": "^5.3.0",
+        "alpinejs": "^3.17.6",
+        "chart.js": "^4.6.2",
+        "leaflet": "1.9"
+    }
+}
