@@ -111,25 +111,14 @@ class Notifier
             if (self::$redQueue && self::enabled()) {
                 $rows = self::$redQueue;
                 self::$redQueue = [];
-                $n    = count($rows);
-                $html = '<p style="margin:0 0 14px">ระบบตรวจพบ <b style="color:#dc3c3d">กรณีวิกฤต (สีแดง) ใหม่ ' . $n . ' ราย</b> ที่ต้องได้รับการช่วยเหลือเร่งด่วน</p>' . self::table(
-                    ['รหัส', 'พื้นที่', 'คะแนน', 'ปัจจัยหลัก', 'ความต้องการ → หน่วยงาน'],
-                    array_map(static fn ($r) => [
-                        esc($r['sample_code']), 'ม.' . esc((string) ($r['moo_no'] ?? '')) . ' ' . esc($r['subvillage_name_th'] ?? ''),
-                        '<b style="color:#dc3c3d">' . (int) $r['vuln_score'] . '</b>',
-                        esc(implode(', ', array_slice(array_column(VulnerabilityScorer::evaluate($r)['breakdown'], 'label'), 0, 3))),
-                        esc(preg_replace('/\s*\(.*$/u', '', $r['primary_urgent_need'])) . ' → ' . esc($r['lead_agency']),
-                    ], array_values($rows))
-                ) . self::button('residents?tier=red', 'เปิดรายชื่อกลุ่มวิกฤต');
-                self::send('NEW_RED', '[แจ้งเตือนด่วน] กรณีวิกฤตใหม่ ' . $n . ' ราย · ' . Branding::get('site_short'), $html);
+                [$subject, $html] = self::buildRed(array_values($rows));
+                self::send('NEW_RED', $subject, $html);
             }
             if (self::$popQueue && self::enabled()) {
                 $rows = self::$popQueue;
                 self::$popQueue = [];
-                $html = '<p style="margin:0 0 14px">มีการบันทึกการเปลี่ยนแปลงประชากร ' . count($rows) . ' รายการ</p>' . self::table(['เหตุการณ์', 'รหัส', 'เพศ/อายุ', 'พื้นที่'], array_map(static fn ($x) => [
-                    $x[0] === 'death' ? 'เสียชีวิต' : 'ย้ายออก', esc($x[1]['sample_code']), esc($x[1]['gender']) . ' ' . (int) $x[1]['age'] . ' ปี', 'ม.' . esc((string) ($x[1]['moo_no'] ?? '')),
-                ], $rows)) . self::button('population', 'ดูการเปลี่ยนแปลงประชากร');
-                self::send('POP_EVENT', 'การเปลี่ยนแปลงประชากร · ' . Branding::get('site_short'), $html);
+                [$subject, $html] = self::buildPop($rows);
+                self::send('POP_EVENT', $subject, $html);
             }
             self::runScheduled();
         } catch (\Throwable $e) {
@@ -171,8 +160,8 @@ class Notifier
             $n = db_connect()->table('sample_residents')->where('resident_status', 'active')->like('workflow_status', 'Pending')->countAllResults();
             if ($n >= max(1, (int) Branding::get('notify_pending_min'))) {
                 Branding::save(['notify_last_pending' => date('Y-m-d H:i:s', $now)]);
-                self::send('PENDING', 'ข้อมูลรออนุมัติ ' . $n . ' รายการ · ' . Branding::get('site_short'),
-                    '<p>มีข้อมูลประชากร <b>' . $n . ' รายการ</b> อยู่ในสถานะ “รอตรวจสอบ” ซึ่งยังไม่ถูกนำขึ้นแดชบอร์ดผู้บริหาร</p>' . self::button('residents?status=pending', 'ตรวจสอบและอนุมัติ'));
+                [$subject, $html] = self::buildPending($n);
+                self::send('PENDING', $subject, $html);
                 $done[] = 'pending';
             }
         }
@@ -197,32 +186,52 @@ class Notifier
     /** อีเมลกฎเตือนภัย (เฉพาะกฎที่เปิด “ส่งอีเมล” และจำนวนเปลี่ยน) — มีเฉพาะจำนวน ไม่มีชื่อ/รหัส */
     public static function sendAlertRules(bool $force = false): array
     {
+        $rows = self::alertRuleRows(true, $force);
+        if (! $rows) {
+            return ['ok' => false, 'error' => 'ไม่มีการเปลี่ยนแปลง'];
+        }
+        [$subject, $html] = self::buildAlertRules($rows);
+
+        return self::send('ALERT_RULES', $subject, $html);
+    }
+
+    /**
+     * แถวของอีเมลกฎเตือนภัย · $commit = true บันทึก last_count (ส่งจริง) · false = แค่คำนวณ (หน้าตัวอย่าง)
+     */
+    public static function alertRuleRows(bool $commit, bool $force = false, bool $onlyNotify = true): array
+    {
         $db   = db_connect();
         $rows = [];
         foreach (AlertRules::all(true) as $r) {
-            if (! (int) $r['notify']) {
+            if ($onlyNotify && ! (int) $r['notify']) {
                 continue;
             }
             $n    = count(AlertRules::match($r['cond']));
             $prev = $r['last_count'] === null ? null : (int) $r['last_count'];
-            $db->table('alert_rules')->where('id', $r['id'])->update(['last_count' => $n]);
+            if ($commit) {
+                $db->table('alert_rules')->where('id', $r['id'])->update(['last_count' => $n]);
+            }
             if ($force || $prev === null || $prev !== $n) {
-                $d      = $prev === null ? '—' : (($n - $prev > 0 ? '+' : '') . ($n - $prev));
+                $d      = $prev === null || $prev === $n ? '—' : (($n - $prev > 0 ? '+' : '') . ($n - $prev));
                 $rows[] = [esc($r['name']), AlertRules::SEVERITY[$r['severity']][0], '<b>' . $n . '</b>', $d];
-                $db->table('alert_rules')->where('id', $r['id'])->update(['last_notified_at' => date('Y-m-d H:i:s')]);
+                if ($commit) {
+                    $db->table('alert_rules')->where('id', $r['id'])->update(['last_notified_at' => date('Y-m-d H:i:s')]);
+                }
             }
         }
-        if (! $rows) {
-            return ['ok' => false, 'error' => 'ไม่มีการเปลี่ยนแปลง'];
-        }
 
-        return self::send('ALERT_RULES', 'สัญญาณเตือนตามกฎ ' . count($rows) . ' รายการ · ' . Branding::get('site_short'),
-            '<p>จำนวนผู้ที่เข้าเงื่อนไขกฎเตือนภัยเปลี่ยนแปลงจากการตรวจครั้งก่อน</p>' . self::table(['กฎ', 'ความรุนแรง', 'จำนวน (คน)', 'เปลี่ยนแปลง'], $rows)
-            . '<p style="font-size:12px;color:#64748b">อีเมลนี้มีเฉพาะจำนวน — ดูรายชื่อได้ในระบบตามสิทธิ์ของท่าน</p>' . self::button('/', 'เปิดแดชบอร์ด'));
+        return $rows;
     }
 
     /** รายงานประจำเดือน: สรุปตัวเลข + ลิงก์หน้ารายงาน A4 */
     public static function sendMonthly(?string $ym = null): array
+    {
+        [$subject, $html] = self::buildMonthly($ym);
+
+        return self::send('MONTHLY', $subject, $html);
+    }
+
+    public static function buildMonthly(?string $ym = null): array
     {
         $m  = \App\Controllers\MonitoringController::monthlyData($ym);
         $mo = $m['month'];
@@ -241,13 +250,21 @@ class Notifier
             ['คะแนนคุณภาพข้อมูล', $m['dq']['score'] . '%'],
         ];
 
-        return self::send('MONTHLY', 'รายงานประจำเดือน' . $name . ' · ' . Branding::get('site_short'),
+        return ['รายงานประจำเดือน' . $name . ' · ' . Branding::get('site_short'),
             '<p>สรุปสถานการณ์ประจำเดือน<b>' . $name . '</b> (ข้อมูลสรุป ไม่มีข้อมูลรายบุคคล)</p>' . self::table(['รายการ', 'ค่า'], $rows)
-            . self::button('reports/monthly?m=' . $m['ym'], 'เปิดรายงานฉบับเต็ม (พิมพ์ A4 / บันทึกเป็น PDF)'));
+            . self::button('reports/monthly?m=' . $m['ym'], 'เปิดรายงานฉบับเต็ม (พิมพ์ A4 / บันทึกเป็น PDF)')];
     }
 
     /** สรุปผู้บริหาร (รายวัน/รายสัปดาห์) */
     public static function sendDigest(string $type = 'weekly'): array
+    {
+        [$subject, $html] = self::buildDigest($type, true);
+
+        return self::send($type === 'daily' ? 'DIGEST_DAILY' : 'DIGEST_WEEKLY', $subject, $html);
+    }
+
+    /** $ai: true = ขอบทสรุปจาก Gemini (ส่งจริง) · false = แสดงกล่องตำแหน่งบทสรุป AI (หน้าตัวอย่าง ไม่เรียก API) */
+    public static function buildDigest(string $type = 'weekly', bool $ai = true): array
     {
         $s    = (new Analytics())->summary();
         $days = $type === 'daily' ? 1 : 7;
@@ -260,7 +277,7 @@ class Notifier
         $t    = $s['tier'];
 
         $kpi = static fn ($v, $l, $c = '#0f1e46') => '<td style="padding:10px;border:1px solid #e5e9f3;border-radius:10px;text-align:center"><div style="font-size:22px;font-weight:700;color:' . $c . '">' . $v . '</div><div style="font-size:12px;color:#64748b">' . $l . '</div></td>';
-        $html = '<p style="margin:0 0 12px">สรุปสถานการณ์' . ($type === 'daily' ? 'ประจำวัน' : 'ประจำสัปดาห์') . ' ณ ' . thdate(date('Y-m-d'), true) . '</p>'
+        $html = '<p style="margin:0 0 12px">สรุปสถานการณ์' . ($type === 'daily' ? 'ประจำวัน' : 'ประจำสัปดาห์') . ' ณ ' . thdate(date('Y-m-d H:i:s'), true) . '</p>'
             . '<table role="presentation" cellspacing="6" style="width:100%;border-collapse:separate"><tr>'
             . $kpi(nf($s['sample']), 'ประชากรในระบบ') . $kpi(nf($t['red']), 'กลุ่มวิกฤต', '#dc3c3d') . $kpi(nf($t['yellow']), 'เฝ้าระวัง', '#b07800') . $kpi($asr['done'] . '/' . $asr['total'], 'วิกฤตช่วยเหลือแล้ว', '#0aac23')
             . '</tr></table>'
@@ -272,7 +289,9 @@ class Notifier
             . '<h3 style="font-size:15px;margin:18px 0 6px">ประเด็นสำคัญ</h3><ul style="margin:0;padding-left:18px;line-height:1.7">'
             . implode('', array_map(static fn ($i) => '<li><b>' . esc($i['title']) . '</b> — ' . esc($i['text']) . '</li>', array_slice($s['insights'], 0, 4))) . '</ul>';
 
-        if (Branding::get('notify_include_ai') === '1' && Gemini::ready()) {
+        if (! $ai && Branding::get('notify_include_ai') === '1') {
+            $html .= '<h3 style="font-size:15px;margin:18px 0 6px">บทสรุปโดย AI</h3><div style="background:#f6f8fc;border:1px dashed #cbd5e1;border-radius:12px;padding:12px 14px;font-size:13px;color:#64748b">ตำแหน่งบทสรุป 3–5 ย่อหน้าจาก Google Gemini ' . (Gemini::ready() ? '(เปิดใช้แล้ว — จะสร้างตอนส่งจริง)' : '(ยังไม่ได้ตั้งค่า API Key — อีเมลจริงจะไม่มีส่วนนี้)') . '</div>';
+        } elseif (Branding::get('notify_include_ai') === '1' && Gemini::ready()) {
             try {
                 $ai   = Gemini::summary('overview', null, false);
                 $html .= '<h3 style="font-size:15px;margin:18px 0 6px">บทสรุปโดย AI (' . esc($ai['model']) . ')</h3><div style="background:#f6f8fc;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.7">' . $ai['html'] . '</div><p style="font-size:11px;color:#94a3b8">สร้างโดย AI จากสถิติรวม (ไม่มีข้อมูลระบุตัวบุคคล) โปรดตรวจสอบก่อนใช้อ้างอิง</p>';
@@ -282,7 +301,101 @@ class Notifier
         }
         $html .= self::button('', 'เปิด War-Room Dashboard');
 
-        return self::send($type === 'daily' ? 'DIGEST_DAILY' : 'DIGEST_WEEKLY', ($type === 'daily' ? 'สรุปประจำวัน' : 'สรุปประจำสัปดาห์') . ' · ' . Branding::get('site_short'), $html);
+        return [($type === 'daily' ? 'สรุปประจำวัน' : 'สรุปประจำสัปดาห์') . ' · ' . Branding::get('site_short'), $html];
+    }
+
+    // ================================================================ builders: คืน [หัวเรื่อง, เนื้อหา HTML] (ใช้ทั้งส่งจริงและหน้าตัวอย่าง)
+    public static function buildRed(array $rows): array
+    {
+        $n = count($rows);
+
+        return ['[แจ้งเตือนด่วน] กรณีวิกฤตใหม่ ' . $n . ' ราย · ' . Branding::get('site_short'),
+            '<p style="margin:0 0 14px">ระบบตรวจพบ <b style="color:#dc3c3d">กรณีวิกฤต (สีแดง) ใหม่ ' . $n . ' ราย</b> ที่ต้องได้รับการช่วยเหลือเร่งด่วน</p>' . self::table(
+                ['รหัส', 'พื้นที่', 'คะแนน', 'ปัจจัยหลัก', 'ความต้องการ → หน่วยงาน'],
+                array_map(static fn ($r) => [
+                    '<span style="white-space:nowrap">' . esc($r['sample_code']) . '</span>', 'ม.' . esc((string) ($r['moo_no'] ?? '')) . ' ' . esc($r['subvillage_name_th'] ?? ''),
+                    '<b style="color:#dc3c3d">' . (int) $r['vuln_score'] . '</b>',
+                    esc(implode(', ', array_slice(array_column(VulnerabilityScorer::evaluate($r)['breakdown'], 'label'), 0, 3))),
+                    esc(preg_replace('/\s*\(.*$/u', '', (string) $r['primary_urgent_need'])) . ' → ' . esc((string) $r['lead_agency']),
+                ], $rows)
+            ) . '<p style="font-size:12px;color:#64748b;margin:10px 0 0">แสดงเฉพาะรหัสอ้างอิง ไม่มีชื่อหรือเลขประจำตัว — ดูรายละเอียดในระบบตามสิทธิ์ของท่าน</p>'
+            . self::button('residents?tier=red', 'เปิดรายชื่อกลุ่มวิกฤต')];
+    }
+
+    /** @param list<array{0:string,1:array}> $rows [ประเภท, แถวประชากร] */
+    public static function buildPop(array $rows): array
+    {
+        return ['การเปลี่ยนแปลงประชากร · ' . Branding::get('site_short'),
+            '<p style="margin:0 0 14px">มีการบันทึกการเปลี่ยนแปลงประชากร ' . count($rows) . ' รายการ</p>' . self::table(['เหตุการณ์', 'รหัส', 'เพศ/อายุ', 'พื้นที่'], array_map(static fn ($x) => [
+                $x[0] === 'death' ? 'เสียชีวิต' : 'ย้ายออก', '<span style="white-space:nowrap">' . esc($x[1]['sample_code']) . '</span>', esc($x[1]['gender']) . ' ' . (int) $x[1]['age'] . ' ปี', 'ม.' . esc((string) ($x[1]['moo_no'] ?? '')),
+            ], $rows)) . self::button('population', 'ดูการเปลี่ยนแปลงประชากร')];
+    }
+
+    public static function buildPending(int $n): array
+    {
+        return ['ข้อมูลรออนุมัติ ' . $n . ' รายการ · ' . Branding::get('site_short'),
+            '<p>มีข้อมูลประชากร <b>' . $n . ' รายการ</b> อยู่ในสถานะ “รอตรวจสอบ” ซึ่งยังไม่ถูกนำขึ้นแดชบอร์ดผู้บริหาร</p>' . self::button('residents?status=pending', 'ตรวจสอบและอนุมัติ')];
+    }
+
+    public static function buildAlertRules(array $rows): array
+    {
+        return ['สัญญาณเตือนตามกฎ ' . count($rows) . ' รายการ · ' . Branding::get('site_short'),
+            '<p>จำนวนผู้ที่เข้าเงื่อนไขกฎเตือนภัยเปลี่ยนแปลงจากการตรวจครั้งก่อน</p>' . self::table(['กฎ', 'ความรุนแรง', 'จำนวน (คน)', 'เปลี่ยนแปลง'], $rows)
+            . '<p style="font-size:12px;color:#64748b">อีเมลนี้มีเฉพาะจำนวน — ดูรายชื่อได้ในระบบตามสิทธิ์ของท่าน</p>' . self::button('/', 'เปิดแดชบอร์ด')];
+    }
+
+    public static function buildTest(): array
+    {
+        return ['ทดสอบการส่งอีเมล · ' . Branding::get('site_short'),
+            '<p>หากคุณได้รับอีเมลนี้ แสดงว่าการตั้งค่า SMTP ถูกต้อง ✓</p><p>ส่งเมื่อ ' . thdate(date('Y-m-d H:i:s'), true) . '</p>'];
+    }
+
+    /** ห่อเนื้อหาด้วยแม่แบบอีเมล (สำหรับหน้าตัวอย่าง) */
+    public static function render(string $subject, string $html): string
+    {
+        return self::layout($subject, $html);
+    }
+
+    /**
+     * ตัวอย่างอีเมลทุกแบบจากข้อมูลจริงในระบบ ณ ตอนนี้ — ไม่ส่ง ไม่เปลี่ยนสถานะใด ๆ และไม่เรียก AI
+     *
+     * @return list<array{key:string,event:string,name:string,when:string,freq:string,setting:?string,on:bool,subject:string,html:string,note:string}>
+     */
+    public static function samples(): array
+    {
+        $db  = db_connect();
+        $on  = static fn (?string $k) => $k === null || Branding::get($k) === '1';
+        $out = [];
+        $add = static function (string $key, string $event, string $name, string $when, string $freq, ?string $setting, array $built, string $note = '') use (&$out, $on) {
+            $out[] = ['key' => $key, 'event' => $event, 'name' => $name, 'when' => $when, 'freq' => $freq, 'setting' => $setting, 'on' => $on($setting),
+                'subject' => $built[0], 'html' => $built[1], 'note' => $note];
+        };
+
+        $red = $db->table('sample_residents r')->select('r.*, v.moo_no, s.subvillage_name_th')->join('villages v', 'v.id = r.village_id')->join('subvillages s', 's.id = r.subvillage_id')
+            ->where('r.resident_status', 'active')->like('r.alert_tier', 'แดง', 'after')->orderBy('r.updated_at', 'DESC')->orderBy('r.vuln_score', 'DESC')->limit(3)->get()->getResultArray();
+        $add('red', 'NEW_RED', 'แจ้งเตือนด่วน: กรณีวิกฤตใหม่', 'ทันทีเมื่อบันทึก/แก้ไขข้อมูลแล้วคะแนนเข้าระดับวิกฤต (แดง) — รวมเป็นฉบับเดียวต่อการบันทึก', 'ตามเหตุการณ์', 'notify_new_red',
+            self::buildRed($red), 'ตัวอย่างใช้ 3 รายล่าสุดในกลุ่มวิกฤต');
+
+        $pending = $db->table('sample_residents')->where('resident_status', 'active')->like('workflow_status', 'Pending')->countAllResults();
+        $add('pending', 'PENDING', 'ข้อมูลรออนุมัติค้าง', 'วันละครั้ง เมื่อจำนวนรายการ “รอตรวจสอบ” ถึงเกณฑ์ (' . (int) Branding::get('notify_pending_min') . ' รายการขึ้นไป)', 'วันละครั้ง', 'notify_pending',
+            self::buildPending(max($pending, (int) Branding::get('notify_pending_min'))), $pending ? 'ใช้จำนวนรอตรวจสอบปัจจุบัน' : 'ขณะนี้ไม่มีรายการค้าง — ตัวอย่างใช้จำนวนตามเกณฑ์');
+
+        $ev = $db->query("SELECT e.event_type, r.sample_code, e.gender, e.age_at_event age, v.moo_no FROM population_events e JOIN villages v ON v.id = e.village_id
+            LEFT JOIN sample_residents r ON r.id = e.resident_id WHERE e.event_type IN ('death','move_out') ORDER BY e.event_date DESC, e.id DESC LIMIT 3")->getResultArray();
+        $add('pop', 'POP_EVENT', 'การเปลี่ยนแปลงประชากร', 'เมื่อบันทึกการเสียชีวิตหรือย้ายออก', 'ตามเหตุการณ์', 'notify_pop_event',
+            self::buildPop(array_map(static fn ($e) => [$e['event_type'], ['sample_code' => $e['sample_code'] ?: '—', 'gender' => $e['gender'], 'age' => $e['age'], 'moo_no' => $e['moo_no']]], $ev)), 'ตัวอย่างใช้ 3 เหตุการณ์ล่าสุด');
+
+        $add('daily', 'DIGEST_DAILY', 'สรุปสถานการณ์ประจำวัน', 'ทุกวัน หลัง ' . Branding::get('notify_hour') . ':00 น.', 'ทุกวัน', 'notify_daily', self::buildDigest('daily', false));
+        $add('weekly', 'DIGEST_WEEKLY', 'สรุปสถานการณ์ประจำสัปดาห์', 'ทุกวันจันทร์ หลัง ' . Branding::get('notify_hour') . ':00 น.', 'ทุกสัปดาห์', 'notify_weekly', self::buildDigest('weekly', false));
+
+        $rows = self::alertRuleRows(false, true) ?: self::alertRuleRows(false, true, false);
+        $add('rules', 'ALERT_RULES', 'สัญญาณเตือนตามกฎ', 'วันละครั้ง เมื่อจำนวนคนที่เข้าเงื่อนไขกฎ (ที่เปิด “ส่งอีเมล”) เปลี่ยนจากครั้งก่อน', 'วันละครั้ง (เมื่อเปลี่ยน)', 'notify_alert_rules',
+            self::buildAlertRules($rows), 'ตัวอย่างแสดงทุกกฎที่เปิดใช้');
+
+        $add('monthly', 'MONTHLY', 'รายงานประจำเดือน', 'วันที่ 1 ของทุกเดือน (สรุปเดือนที่ผ่านมา) พร้อมลิงก์รายงาน A4', 'ทุกเดือน', 'notify_monthly', self::buildMonthly());
+        $add('test', 'TEST', 'ทดสอบการตั้งค่า', 'เมื่อผู้ดูแลกด “ส่งทดสอบ” ในหน้าตั้งค่าอีเมล', 'เมื่อสั่ง', null, self::buildTest());
+
+        return $out;
     }
 
     // ================================================================ html helpers
@@ -310,10 +423,10 @@ class Notifier
         return '<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>'
             . '<body style="margin:0;background:#eef1f6;font-family:Tahoma,Sarabun,sans-serif;color:#0f172a">'
             . '<div style="max-width:640px;margin:0 auto;padding:20px">'
-            . '<div style="background:linear-gradient(120deg,#0a1022,#1e3a8a);color:#fff;border-radius:16px 16px 0 0;padding:18px 22px">'
+            . '<div style="background:#1e3a8a;color:#fff;border-radius:12px 12px 0 0;padding:18px 22px;border-bottom:3px solid #b08d3c">'
             . '<div style="font-size:12px;color:#e2c056">' . esc(Branding::get('site_short')) . '</div>'
             . '<div style="font-size:18px;font-weight:700;margin-top:4px">' . esc($title) . '</div></div>'
-            . '<div style="background:#fff;border-radius:0 0 16px 16px;padding:20px 22px;font-size:14px;line-height:1.6">' . $body . '</div>'
+            . '<div style="background:#fff;border-radius:0 0 12px 12px;padding:20px 22px;font-size:14px;line-height:1.6">' . $body . '</div>'
             . '<p style="font-size:11px;color:#94a3b8;text-align:center;margin-top:14px">อีเมลอัตโนมัติจาก ' . esc(Branding::get('site_name')) . ' · ไม่มีข้อมูลระบุตัวบุคคลตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562</p>'
             . '</div></body></html>';
     }

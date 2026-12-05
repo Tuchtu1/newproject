@@ -77,6 +77,10 @@ $ev  = ['NEW_RED' => 'กรณีวิกฤตใหม่', 'PENDING' => '�
     </form>
 
     <aside class="space-y-4 xl:sticky xl:top-24">
+        <a href="<?= site_url('reports/emails') ?>" class="card card-pad flex items-center gap-3 hover:border-[color:var(--brand)]">
+            <span class="w-10 h-10 rounded-md grid place-items-center surface-2 shrink-0" style="color:var(--brand)"><?= icon('eye', 'w-5 h-5') ?></span>
+            <span class="min-w-0"><span class="block font-semibold text-sm">ดูตัวอย่างอีเมลทุกแบบ</span><span class="block text-xs muted">หน้าตาอีเมลแต่ละประเภทจากข้อมูลจริง สำหรับนำเสนอผู้บริหาร</span></span>
+        </a>
         <div class="card card-pad">
             <h3 class="card-title mb-1">ทดสอบ</h3>
             <p class="card-sub mb-3">ผู้รับปัจจุบัน <?= count($resolved) ?> คน<?= $resolved ? ': ' . esc(implode(', ', array_slice($resolved, 0, 3))) . (count($resolved) > 3 ? ' …' : '') : '' ?></p>

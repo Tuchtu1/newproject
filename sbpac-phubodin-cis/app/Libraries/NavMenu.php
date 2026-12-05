@@ -34,6 +34,7 @@ class NavMenu
         'quality'    => ['คุณภาพข้อมูล', 'คุณภาพ', 'check', 'data-quality', ['super_admin', 'registrar_analyst']],
         'import'     => ['นำเข้าข้อมูล (CSV)', 'นำเข้า', 'download', 'import', ['super_admin', 'registrar_analyst']],
         'monthly'    => ['รายงานประจำเดือน', 'รายงาน', 'printer', 'reports/monthly', null],
+        'emails'     => ['ตัวอย่างอีเมลแจ้งเตือน', 'อีเมล', 'mail', 'reports/emails', ['super_admin', 'registrar_analyst', 'executive_viewer']],
         'registry'   => ['เชื่อมต่อทะเบียนราษฎร', 'ทะเบียนราษฎร', 'link', 'registry', null],
         'projects'   => ['โครงการและงบประมาณ', 'งบประมาณ', 'wallet', 'projects-budget', null],
         'offline'    => ['สำรวจภาคสนาม (ออฟไลน์)', 'สำรวจ', 'wifi-off', 'field-offline', ['super_admin', 'field_officer', 'registrar_analyst']],
@@ -49,7 +50,7 @@ class NavMenu
         ['g1', 'ภาพรวม', ['dashboard', 'gis']],
         ['g2', 'ข้อมูลพื้นที่', ['villages', 'residents', 'households', 'population', 'education', 'energy']],
         ['g3', 'การดำเนินงาน', ['assistance', 'fieldwork', 'registry', 'projects', 'offline', 'gallery']],
-        ['g5', 'ข้อมูลและรายงาน', ['quality', 'import', 'monthly']],
+        ['g5', 'ข้อมูลและรายงาน', ['quality', 'import', 'monthly', 'emails']],
         ['g4', 'ระบบ', ['users', 'settings', 'audit', 'about']],
     ];
 

@@ -46,6 +46,8 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->post('education/schools/(:num)', 'EducationController::saveSchool/$1', ['filter' => 'role:super_admin,registrar_analyst']);
     $routes->get('registry', 'RegistryController::index');
     $routes->post('registry/batch', 'RegistryController::batch', ['filter' => 'role:super_admin,registrar_analyst']);
+    $routes->get('reports/emails', 'EmailSampleController::index', ['filter' => 'role:super_admin,registrar_analyst,executive_viewer']);
+    $routes->post('reports/emails/send', 'EmailSampleController::send', ['filter' => 'role:super_admin']);
     $routes->group('settings', ['filter' => 'role:super_admin'], static function ($routes) {
         $routes->get('notify', 'IntegrationController::notify');
         $routes->post('notify', 'IntegrationController::saveNotify');

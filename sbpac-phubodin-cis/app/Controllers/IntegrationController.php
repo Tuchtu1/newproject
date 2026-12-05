@@ -151,7 +151,7 @@ class IntegrationController extends BaseController
     {
         $to  = trim((string) $this->request->getPost('test_to')) ?: (Notifier::recipients()[0] ?? '');
         $res = filter_var($to, FILTER_VALIDATE_EMAIL)
-            ? Notifier::send('TEST', 'ทดสอบการส่งอีเมล · ' . Branding::get('site_short'), '<p>หากคุณได้รับอีเมลนี้ แสดงว่าการตั้งค่า SMTP ถูกต้อง ✓</p><p>ส่งเมื่อ ' . thdate(date('Y-m-d H:i:s'), true) . '</p>', [$to])
+            ? Notifier::send('TEST', Notifier::buildTest()[0], Notifier::buildTest()[1], [$to])
             : ['ok' => false, 'error' => 'กรุณาระบุอีเมลผู้รับทดสอบ'];
 
         return redirect()->to(site_url('settings/notify'))->with($res['ok'] ? 'success' : 'error', $res['ok'] ? 'ส่งอีเมลทดสอบถึง ' . $to . ' แล้ว' : 'ส่งไม่สำเร็จ: ' . $res['error']);
