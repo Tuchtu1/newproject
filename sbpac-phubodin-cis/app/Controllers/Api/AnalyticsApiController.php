@@ -95,13 +95,22 @@ class AnalyticsApiController extends BaseController
             unset($h);
         }
 
+        // ขอบเขตแปลงกลุ่มบ้าน (GeoJSON) — ไม่มี = null แผนที่จะใช้วงกลมที่จุดกลางแทน
+        $subs = array_map(static function ($s) {
+            $s['boundary'] = ! empty($s['boundary_geojson']) ? json_decode($s['boundary_geojson'], true) : null;
+            unset($s['boundary_geojson']);
+
+            return $s;
+        }, $a->subvillages());
+        $geoms = array_column($subs, 'boundary', 'id');
+
         return $this->response->setJSON([
             'households' => array_values($hh),
             'landmarks'  => $db->table('gis_landmarks l')->select('l.*, v.moo_no')->join('villages v', 'v.id = l.village_id')->get()->getResultArray(),
             'hazards'    => $db->table('gis_hazard_zones h')->select('h.*, v.moo_no')->join('villages v', 'v.id = h.village_id')->get()->getResultArray(),
             'villages'   => $a->villages(),
-            'subvillages' => $a->subvillages(),
-            'subv_stats'  => $this->subvStats($a),
+            'subvillages' => $subs,
+            'subv_stats'  => array_map(static fn ($x) => $x + ['boundary' => $geoms[$x['id']] ?? null], $this->subvStats($a)),
             'targets'     => \App\Libraries\Monitoring::targets(),
         ]);
     }

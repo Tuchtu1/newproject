@@ -348,7 +348,7 @@ class MonitoringController extends BaseController
         foreach ($file['rows'] as $i => $row) {
             [$in, $err] = $this->rowToInput($row, $map, $subs);
             $dups = $err ? [] : ResidentService::findDuplicates($in);
-            $key  = $in['first_name'] . '|' . $in['last_name'] . '|' . ($in['subvillage_id'] ?? '');
+            $key  = \App\Libraries\ThaiName::key($in['first_name']) . '|' . \App\Libraries\ThaiName::key($in['last_name']) . '|' . ($in['subvillage_id'] ?? '');
             $inFile = isset($seen[$key]) ? $seen[$key] + 2 : null;
             $seen[$key] ??= $i;
             $out[] = ['line' => $i + 2, 'name' => trim(($in['prefix'] ?? '') . $in['first_name'] . ' ' . $in['last_name']), 'age' => $in['age'], 'err' => $err, 'dups' => $dups, 'in_file' => $inFile];
@@ -376,7 +376,7 @@ class MonitoringController extends BaseController
         $seen  = [];
         foreach ($file['rows'] as $row) {
             [$in, $err] = $this->rowToInput($row, $map, $subs);
-            $key = $in['first_name'] . '|' . $in['last_name'] . '|' . ($in['subvillage_id'] ?? '');
+            $key = \App\Libraries\ThaiName::key($in['first_name']) . '|' . \App\Libraries\ThaiName::key($in['last_name']) . '|' . ($in['subvillage_id'] ?? '');
             if ($err || (isset($seen[$key]) && ! $withDup)) {
                 $skip++;
                 continue;
@@ -475,6 +475,34 @@ class MonitoringController extends BaseController
     public function monthly()
     {
         return view('monitoring/monthly', self::monthlyData((string) $this->request->getGet('m')));
+    }
+
+    /**
+     * รายงานประจำเดือนเป็นไฟล์ PDF (สร้างฝั่งเซิร์ฟเวอร์ ใช้ทั้งดาวน์โหลดและแนบอีเมล)
+     *
+     * @return array{0:string, 1:string} [ไบต์ PDF, ชื่อไฟล์]
+     */
+    public static function monthlyPdf(?string $ym = null): array
+    {
+        helper(['ui', 'url', 'text']);
+        $d = self::monthlyData($ym);
+
+        $th = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+        [$y, $m] = array_map('intval', explode('-', $d['ym']));
+        $title = 'รายงานสถานการณ์ประจำเดือน' . $th[$m] . ' ' . ($y + 543);
+
+        return [\App\Libraries\Pdf::render(view('monitoring/monthly_pdf', $d), $title, $title . ' · ' . brand('site_short')),
+            'sbpac_monthly_' . $d['ym'] . '.pdf'];
+    }
+
+    public function monthlyPdfDownload()
+    {
+        [$pdf, $name] = self::monthlyPdf((string) $this->request->getGet('m'));
+        Pdpa::audit('EXPORT_PDF_MONTHLY', substr($name, 14, 7)); // YYYY-MM
+
+        return $this->response->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', ($this->request->getGet('inline') === '1' ? 'inline' : 'attachment') . '; filename="' . $name . '"')
+            ->setBody($pdf);
     }
 
     // ================================================================ ตั้งค่า: กฎเตือนภัย

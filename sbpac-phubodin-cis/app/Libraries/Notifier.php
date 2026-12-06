@@ -36,7 +36,10 @@ class Notifier
     /**
      * @return array{ok:bool, error?:string}
      */
-    public static function send(string $event, string $subject, string $html, ?array $to = null): array
+    /**
+     * @param list<array{0:string, 1:string}> $attachments [[ไบต์ไฟล์, ชื่อไฟล์], ...] (PDF)
+     */
+    public static function send(string $event, string $subject, string $html, ?array $to = null, array $attachments = []): array
     {
         $to ??= self::recipients();
         $db   = db_connect();
@@ -73,6 +76,9 @@ class Notifier
             }
             $email->setSubject($subject);
             $email->setMessage(self::layout($subject, $html));
+            foreach ($attachments as [$bytes, $name]) {
+                $email->attach($bytes, 'attachment', $name, 'application/pdf');
+            }
             if (! $email->send(false)) {
                 $err = trim(strip_tags($email->printDebugger(['headers'])));
                 $log('failed', mb_substr($err, 0, 2000));
@@ -228,7 +234,19 @@ class Notifier
     {
         [$subject, $html] = self::buildMonthly($ym);
 
-        return self::send('MONTHLY', $subject, $html);
+        return self::send('MONTHLY', $subject, $html, null, self::monthlyAttachment($ym));
+    }
+
+    /** ไฟล์ PDF รายงานประจำเดือนสำหรับแนบอีเมล · สร้างไม่สำเร็จ = ส่งอีเมลโดยไม่แนบ (มีลิงก์รายงานอยู่แล้ว) */
+    public static function monthlyAttachment(?string $ym = null): array
+    {
+        try {
+            return [\App\Controllers\MonitoringController::monthlyPdf($ym)];
+        } catch (\Throwable $e) {
+            log_message('error', 'Monthly PDF failed: ' . $e->getMessage());
+
+            return [];
+        }
     }
 
     public static function buildMonthly(?string $ym = null): array
@@ -252,7 +270,8 @@ class Notifier
 
         return ['รายงานประจำเดือน' . $name . ' · ' . Branding::get('site_short'),
             '<p>สรุปสถานการณ์ประจำเดือน<b>' . $name . '</b> (ข้อมูลสรุป ไม่มีข้อมูลรายบุคคล)</p>' . self::table(['รายการ', 'ค่า'], $rows)
-            . self::button('reports/monthly?m=' . $m['ym'], 'เปิดรายงานฉบับเต็ม (พิมพ์ A4 / บันทึกเป็น PDF)')];
+            . self::button('reports/monthly?m=' . $m['ym'], 'เปิดรายงานฉบับเต็มบนเว็บ')
+            . '<p style="font-size:13px;color:#475569">แนบไฟล์ PDF รายงานฉบับเต็ม (A4) มากับอีเมลนี้</p>'];
     }
 
     /** สรุปผู้บริหาร (รายวัน/รายสัปดาห์) */
@@ -392,7 +411,7 @@ class Notifier
         $add('rules', 'ALERT_RULES', 'สัญญาณเตือนตามกฎ', 'วันละครั้ง เมื่อจำนวนคนที่เข้าเงื่อนไขกฎ (ที่เปิด “ส่งอีเมล”) เปลี่ยนจากครั้งก่อน', 'วันละครั้ง (เมื่อเปลี่ยน)', 'notify_alert_rules',
             self::buildAlertRules($rows), 'ตัวอย่างแสดงทุกกฎที่เปิดใช้');
 
-        $add('monthly', 'MONTHLY', 'รายงานประจำเดือน', 'วันที่ 1 ของทุกเดือน (สรุปเดือนที่ผ่านมา) พร้อมลิงก์รายงาน A4', 'ทุกเดือน', 'notify_monthly', self::buildMonthly());
+        $add('monthly', 'MONTHLY', 'รายงานประจำเดือน', 'วันที่ 1 ของทุกเดือน (สรุปเดือนที่ผ่านมา) พร้อมแนบไฟล์ PDF รายงาน A4 และลิงก์หน้าเว็บ', 'ทุกเดือน', 'notify_monthly', self::buildMonthly());
         $add('test', 'TEST', 'ทดสอบการตั้งค่า', 'เมื่อผู้ดูแลกด “ส่งทดสอบ” ในหน้าตั้งค่าอีเมล', 'เมื่อสั่ง', null, self::buildTest());
 
         return $out;

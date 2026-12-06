@@ -225,7 +225,10 @@ class ResidentService
         return $out;
     }
 
-    /** หาคนที่อาจซ้ำ: ชื่อ+นามสกุลเดียวกัน ในหมู่บ้านเดียวกัน อายุต่างกันไม่เกิน 1 ปี */
+    /**
+     * หาคนที่อาจซ้ำในหมู่บ้านเดียวกัน อายุต่างกันไม่เกิน 2 ปี โดยเทียบชื่อแบบออกเสียง (ThaiName)
+     * จึงจับกรณีสะกดต่างกันได้ เช่น “หน่อเส่ง/น่อเสง” “ลาดี/ราดี” · เรียงจากคล้ายมากไปน้อย สูงสุด 5 ราย
+     */
     public static function findDuplicates(array $in, ?int $excludeId = null): array
     {
         $first = trim((string) ($in['first_name'] ?? ''));
@@ -233,13 +236,11 @@ class ResidentService
         if ($first === '') {
             return [];
         }
+        $age = (int) ($in['age'] ?? 0);
         $sub = db_connect()->table('subvillages')->select('village_id')->where('id', (int) ($in['subvillage_id'] ?? 0))->get()->getRow('village_id');
         $b   = db_connect()->table('sample_residents r')->select('r.id, r.sample_code, r.prefix, r.first_name, r.last_name, r.age, r.house_no, v.moo_no')
-            ->join('villages v', 'v.id = r.village_id')->where('r.resident_status', 'active')->where('r.first_name', $first)
-            ->where('r.age >=', (int) ($in['age'] ?? 0) - 1)->where('r.age <=', (int) ($in['age'] ?? 0) + 1);
-        if ($last !== '' && $last !== '(ไม่มีนามสกุล)') {
-            $b->where('r.last_name', $last);
-        }
+            ->join('villages v', 'v.id = r.village_id')->where('r.resident_status', 'active')
+            ->where('r.age >=', $age - 2)->where('r.age <=', $age + 2);
         if ($sub) {
             $b->where('r.village_id', (int) $sub);
         }
@@ -247,7 +248,19 @@ class ResidentService
             $b->where('r.id <>', $excludeId);
         }
 
-        return array_map(static fn ($r) => ['code' => $r['sample_code'], 'name' => $r['prefix'] . $r['first_name'] . ' ' . $r['last_name'], 'age' => (int) $r['age'], 'moo' => (int) $r['moo_no'], 'house' => $r['house_no']], $b->limit(5)->get()->getResultArray());
+        $out = [];
+        foreach ($b->get()->getResultArray() as $r) {
+            $m = ThaiName::compare($first, $last, $r['first_name'], $r['last_name']);
+            // ชื่อแค่คล้าย (ไม่ใช่เสียงเดียวกัน) ต้องอายุใกล้กันกว่า เพื่อลดการเตือนเกินจำเป็น
+            if (! $m || ($m['level'] === 'close' && abs((int) $r['age'] - $age) > 1)) {
+                continue;
+            }
+            $out[] = ['code' => $r['sample_code'], 'name' => $r['prefix'] . $r['first_name'] . ' ' . $r['last_name'], 'age' => (int) $r['age'],
+                'moo' => (int) $r['moo_no'], 'house' => $r['house_no'], 'match' => $m['level'], 'why' => $m['label'], 'score' => $m['score']];
+        }
+        usort($out, static fn ($a, $b) => [$b['score'], -abs($a['age'] - $age)] <=> [$a['score'], -abs($b['age'] - $age)]);
+
+        return array_slice($out, 0, 5);
     }
 
     /** ข้อมูลการศึกษา (บันทึกเฉพาะเมื่อฟอร์มส่งมา เพื่อไม่ลบค่าเดิมจากการซิงก์ออฟไลน์) */

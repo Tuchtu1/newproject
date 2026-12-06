@@ -39,6 +39,13 @@
                         <input type="checkbox" class="rounded text-sbpac-600" x-model="on.villages" @change="api.toggle('villages', on.villages)">
                         <span>🏘️</span><span class="flex-1">ป้ายชื่อกลุ่มบ้าน</span>
                     </label>
+                    <label class="flex items-center gap-3 py-1 cursor-pointer text-sm">
+                        <input type="checkbox" class="rounded text-sbpac-600" x-model="on.boundaries" @change="api.toggle('boundaries', on.boundaries)">
+                        <span>▱</span><span class="flex-1">ขอบเขตแปลงกลุ่มบ้าน</span><span class="muted num"><?= $boundaryCount ? $boundaryCount . '/' . $subCount : '—' ?></span>
+                    </label>
+                    <?php if (can('super_admin', 'registrar_analyst')): ?>
+                        <a href="<?= site_url('gis-map/boundaries') ?>" class="text-xs underline muted">วาด / นำเข้าขอบเขตแปลง →</a>
+                    <?php endif ?>
                 </div>
                 <div class="border-t hairline pt-3">
                     <label class="text-[11px] muted mb-1.5 block" for="ind-sel">ระบายสีตัวชี้วัดรายกลุ่มบ้าน</label>
@@ -47,7 +54,7 @@
                         <?php foreach (\App\Libraries\Monitoring::targets() as $k => $t): if ($k === 'school') continue; ?><option value="<?= $k ?>"><?= esc($t['label']) ?></option><?php endforeach ?>
                     </select>
                     <div x-show="ind" x-cloak class="mt-2 text-[11px] muted leading-relaxed">ซ่อนหมุดครัวเรือนชั่วคราว (เลือก “ไม่แสดง” เพื่อคืนค่า) · 
-                        ขนาดวง = จำนวนคน · <span style="color:var(--good)">●</span> ถึงเป้า <span style="color:var(--warn)">●</span> ใกล้เป้า <span style="color:var(--crit)">●</span> ห่างเป้า
+                        <span x-text="indInfo && indInfo.polygons ? ('ระบายสีตามขอบเขตแปลง ' + indInfo.polygons + '/' + indInfo.total + ' กลุ่มบ้าน' + (indInfo.polygons < indInfo.total ? ' (ที่เหลือใช้วงกลม ขนาด = จำนวนคน)' : '')) : 'ขนาดวง = จำนวนคน'"></span> · <span style="color:var(--good)">●</span> ถึงเป้า <span style="color:var(--warn)">●</span> ใกล้เป้า <span style="color:var(--crit)">●</span> ห่างเป้า
                         <span x-show="indInfo && indInfo.target !== null" x-text="'(เป้า ' + (indInfo?.direction === 'down' ? '≤ ' : '≥ ') + indInfo?.target + '%)'"></span>
                     </div>
                 </div>
@@ -116,7 +123,7 @@ function gis() {
             }
             this.indInfo = this.api.indicator ? this.api.indicator(this.ind) : null;
         },
-        on: { red: true, yellow: true, green: true, landmarks: true, hazards: true, villages: window.innerWidth >= 768 },
+        on: { red: true, yellow: true, green: true, landmarks: true, hazards: true, villages: window.innerWidth >= 768, boundaries: true },
         base: App.isDark() ? 'dark' : 'street',
         async init() {
             try {

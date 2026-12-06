@@ -108,6 +108,15 @@
         green: L.layerGroup(d.households.filter((h) => h.tier === "green").map(householdMarker)),
         landmarks: L.layerGroup(d.landmarks.map(landmarkMarker)),
         hazards: L.layerGroup(d.hazards.map(hazardCircle)),
+        // ขอบเขตแปลงกลุ่มบ้าน (ถ้ามี) · เส้นประ = ประมาณจากหมุดครัวเรือน
+        boundaries: L.layerGroup(
+          d.subvillages.filter((s) => s.boundary).map((s) =>
+            L.geoJSON(s.boundary, {
+              style: { color: s.boundary_source === "auto" ? "#475569" : "#1e3a8a", weight: 2, dashArray: s.boundary_source === "auto" ? "5 5" : null, fill: true, fillOpacity: 0.04 },
+              interactive: false,
+            })
+          )
+        ),
         villages: L.layerGroup(
           d.subvillages.map((s) =>
             L.marker([+s.base_lat, +s.base_lng], {
@@ -121,7 +130,7 @@
       const b = L.latLngBounds(d.households.map((h) => [h.lat, h.lng]));
       if (b.isValid()) map.fitBounds(b.pad(0.12));
 
-      /* วงกลมตัวชี้วัดรายกลุ่มบ้าน (ไม่มีขอบเขตแปลง จึงใช้วงกลมที่จุดกลางกลุ่มบ้าน): ขนาด = จำนวนคน · สี = เทียบค่าเป้าหมาย */
+      /* ตัวชี้วัดรายกลุ่มบ้าน: ระบายสีทั้งแปลงถ้ามีขอบเขต ไม่มีก็ใช้วงกลมที่จุดกลาง (ขนาด = จำนวนคน) · สี = เทียบค่าเป้าหมาย */
       let indLayer = null;
       const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
       const indicator = (key) => {
@@ -138,14 +147,16 @@
         indLayer = L.layerGroup(d.subv_stats.map((s) => {
           const v = s.v[key];
           const col = grade(v);
-          const c = L.circleMarker([s.lat, s.lng], { radius: 14 + Math.sqrt(s.n / maxN) * 26, color: "#fff", weight: 2, fillColor: col, fillOpacity: 0.55 })
-            .bindPopup(`<div style="min-width:200px"><b>${esc(s.name)}</b> · ม.${s.moo}<div style="font-size:12px;color:#64748b">${esc(t.label || key)}</div>
+          const shape = s.boundary
+            ? L.geoJSON(s.boundary, { style: { color: "#fff", weight: 2, fillColor: col, fillOpacity: 0.5 } })
+            : L.circleMarker([s.lat, s.lng], { radius: 14 + Math.sqrt(s.n / maxN) * 26, color: "#fff", weight: 2, fillColor: col, fillOpacity: 0.55 });
+          const c = shape.bindPopup(`<div style="min-width:200px"><b>${esc(s.name)}</b> · ม.${s.moo}<div style="font-size:12px;color:#64748b">${esc(t.label || key)}</div>
               <div style="font-size:20px;font-weight:700;color:${col}">${v === null ? "—" : v + "%"}</div>
               <div style="font-size:12px">เป้าหมาย ${tg === null ? "—" : (t.direction === "down" ? "≤ " : "≥ ") + tg + "%"} · n = ${s.n} คน · คะแนนเฉลี่ย ${s.avg}</div></div>`);
           const lbl = L.marker([s.lat, s.lng], { interactive: false, icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<div style="transform:translate(-50%,-50%);font:700 12px 'IBM Plex Sans Thai',sans-serif;color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff">${v === null ? "—" : Math.round(v) + "%"}</div>` }) });
           return L.layerGroup([c, lbl]);
         })).addTo(map);
-        return { label: t.label, target: tg, direction: t.direction };
+        return { label: t.label, target: tg, direction: t.direction, polygons: d.subv_stats.filter((s) => s.boundary).length, total: d.subv_stats.length };
       };
 
       return {

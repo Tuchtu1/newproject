@@ -40,7 +40,7 @@ class EmailSampleController extends BaseController
         $s   = current(array_filter(Notifier::samples(), static fn ($x) => $x['key'] === $key));
         $res = ! $s ? ['ok' => false, 'error' => 'ไม่พบแบบอีเมล']
             : (! filter_var($to, FILTER_VALIDATE_EMAIL) ? ['ok' => false, 'error' => 'อีเมลผู้รับไม่ถูกต้อง']
-            : Notifier::send('SAMPLE_' . $s['event'], '[ตัวอย่าง] ' . $s['subject'], $s['html'], [$to]));
+            : Notifier::send('SAMPLE_' . $s['event'], '[ตัวอย่าง] ' . $s['subject'], $s['html'], [$to], $key === 'monthly' ? Notifier::monthlyAttachment() : []));
 
         return redirect()->to(site_url('reports/emails') . '#' . $key)->with($res['ok'] ? 'success' : 'error', $res['ok'] ? 'ส่งตัวอย่าง “' . ($s['name'] ?? '') . '” ถึง ' . $to . ' แล้ว' : 'ส่งไม่สำเร็จ: ' . $res['error']);
     }

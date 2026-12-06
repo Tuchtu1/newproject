@@ -30,7 +30,7 @@ $o = $options;
             <section class="rounded-lg border p-4" style="border-color:color-mix(in srgb,var(--warn) 45%,var(--border));background:color-mix(in srgb,var(--warn) 8%,var(--surface))" role="alert">
                 <div class="font-semibold flex items-center gap-2"><?= icon('alert', 'w-4 h-4') ?>พบรายชื่อที่อาจเป็นคนเดียวกัน <?= count($dups) ?> รายการ</div>
                 <ul class="mt-2 text-sm space-y-1">
-                    <?php foreach ($dups as $d): ?><li><a class="underline" target="_blank" href="<?= site_url('residents') ?>?highlight=<?= esc($d['code']) ?>"><?= esc($d['code']) ?></a> · <?= esc($d['name']) ?> · อายุ <?= $d['age'] ?> ปี · ม.<?= $d['moo'] ?> บ้านเลขที่ <?= esc($d['house']) ?></li><?php endforeach ?>
+                    <?php foreach ($dups as $d): ?><li><a class="underline" target="_blank" href="<?= site_url('residents') ?>?highlight=<?= esc($d['code']) ?>"><?= esc($d['code']) ?></a> · <?= esc($d['name']) ?> · อายุ <?= $d['age'] ?> ปี · ม.<?= $d['moo'] ?> บ้านเลขที่ <?= esc($d['house']) ?><?php if (! empty($d['why'])): ?> <span class="chip !py-0 text-[11px]"><?= esc($d['why']) ?></span><?php endif ?></li><?php endforeach ?>
                 </ul>
                 <label class="mt-3 flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="confirm_duplicate" value="1" class="w-4 h-4"> ตรวจสอบแล้ว ยืนยันว่าเป็นคนละคน</label>
             </section>

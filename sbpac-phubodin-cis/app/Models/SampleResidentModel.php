@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Libraries\ThaiName;
 use App\Libraries\VulnerabilityScorer;
 use CodeIgniter\Model;
 
@@ -20,9 +21,27 @@ class SampleResidentModel extends Model
         'household_id', 'relation_to_head', 'is_sample', 'resident_status', 'registry_status', 'registry_checked_at',
         'school_status', 'school_id', 'grade_level', 'travel_mode', 'travel_minutes', 'dropout_reason', 'edu_support',
         'consent_status', 'consent_date', 'consent_method', 'consent_by', 'last_surveyed_at',
+        'first_key', 'last_key',
     ];
-    protected $beforeInsert = ['applyScore'];
-    protected $beforeUpdate = ['applyScore'];
+    protected $beforeInsert = ['applyScore', 'applyNameKeys'];
+    protected $beforeUpdate = ['applyScore', 'applyNameKeys'];
+
+    /** คีย์เสียงของชื่อ (ใช้ตรวจข้อมูลซ้ำที่สะกดต่างกัน) — อัปเดตเมื่อชื่อเปลี่ยน */
+    protected function applyNameKeys(array $data): array
+    {
+        static $hasCols = null;
+        $hasCols ??= $this->db->fieldExists('first_key', $this->table);
+        if ($hasCols) {
+            if (array_key_exists('first_name', $data['data'])) {
+                $data['data']['first_key'] = ThaiName::key($data['data']['first_name']);
+            }
+            if (array_key_exists('last_name', $data['data'])) {
+                $data['data']['last_key'] = ThaiName::key($data['data']['last_name']);
+            }
+        }
+
+        return $data;
+    }
 
     /** คำนวณ vuln_score / alert_tier / jpt_income_pass อัตโนมัติทุกครั้งที่เพิ่มหรือแก้ไข */
     protected function applyScore(array $data): array

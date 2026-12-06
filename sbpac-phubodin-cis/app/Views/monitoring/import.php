@@ -97,7 +97,7 @@ $steps = [1 => 'อัปโหลดไฟล์', 2 => 'จับคู่ค�
                                 <?php if ($r['err']): ?>
                                     <ul style="color:var(--crit)"><?php foreach ($r['err'] as $k => $e): ?><li><?= esc(($fields[$k][0] ?? ($k === 'subvillage_id' ? 'กลุ่มบ้าน' : $k)) . ': ' . $e) ?></li><?php endforeach ?></ul>
                                 <?php elseif ($r['dups']): ?>
-                                    <span style="color:var(--warn)">อาจซ้ำกับ <?php foreach ($r['dups'] as $d): ?><a class="underline" target="_blank" href="<?= site_url('residents') ?>?highlight=<?= esc($d['code']) ?>"><?= esc($d['code']) ?></a> <?= esc($d['name']) ?> (<?= $d['age'] ?> ปี) <?php endforeach ?></span>
+                                    <span style="color:var(--warn)">อาจซ้ำกับ <?php foreach ($r['dups'] as $d): ?><a class="underline" target="_blank" href="<?= site_url('residents') ?>?highlight=<?= esc($d['code']) ?>"><?= esc($d['code']) ?></a> <?= esc($d['name']) ?> (<?= $d['age'] ?> ปี<?= ! empty($d['why']) && $d['match'] !== 'exact' ? ' · ' . esc($d['why']) : '' ?>) <?php endforeach ?></span>
                                 <?php elseif ($r['in_file']): ?>
                                     <span style="color:var(--warn)">ซ้ำกับแถวที่ <?= $r['in_file'] ?> ในไฟล์เดียวกัน</span>
                                 <?php else: ?>

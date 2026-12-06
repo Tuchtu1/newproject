@@ -190,7 +190,7 @@ function fieldMode() {
                 const dups = (r.records || []).filter((x) => x.possible_duplicates && x.possible_duplicates.length);
                 const pics = (r.records || []).filter((x) => x.photo).length;
                 this.last = r.message + (r.records && r.records.length ? ' → ' + r.records.map((x) => x.code).join(', ') : '') + (pics ? ' · อัปโหลดรูปบ้าน ' + pics + ' รูป' : '')
-                    + (dups.length ? ' · ⚠ อาจซ้ำกับข้อมูลเดิม: ' + dups.map((x) => x.code + ' ≈ ' + x.possible_duplicates.map((d) => d.code).join('/')).join(', ') + ' (นักวิเคราะห์จะตรวจในหน้าคุณภาพข้อมูล)' : '');
+                    + (dups.length ? ' · ⚠ อาจซ้ำกับข้อมูลเดิม: ' + dups.map((x) => x.code + ' ≈ ' + x.possible_duplicates.map((d) => d.code + (d.match && d.match !== 'exact' ? ' (' + d.why + ')' : '')).join('/')).join(', ') + ' (นักวิเคราะห์จะตรวจในหน้าคุณภาพข้อมูล)' : '');
                 App.toast(r.message, r.failed && r.failed.length ? 'warn' : 'success');
             } catch (e) { App.toast(e.message, 'error'); }
             this.syncing = false;

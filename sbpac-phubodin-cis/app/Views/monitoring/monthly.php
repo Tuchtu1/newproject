@@ -41,7 +41,8 @@ $cols  = ['red', 'power', 'water', 'road', 'health', 'income', 'school', 'consen
     <a href="?m=<?= $prevM ?>" class="btn bg-white/10 !py-1.5">‹ เดือนก่อน</a>
     <span class="mx-2">รายงานประจำเดือน <?= $monthName ?> (A4)</span>
     <?php if ($nextM <= date('Y-m')): ?><a href="?m=<?= $nextM ?>" class="btn bg-white/10 !py-1.5">เดือนถัดไป ›</a><?php endif ?>
-    <button onclick="window.print()" class="btn-gold !py-1.5">พิมพ์ / บันทึกเป็น PDF</button>
+    <a href="<?= site_url('reports/monthly/pdf') ?>?m=<?= $ym ?>" class="btn-gold !py-1.5">ดาวน์โหลด PDF</a>
+    <button onclick="window.print()" class="btn bg-white/10 !py-1.5">พิมพ์</button>
     <a href="<?= site_url('/') ?>" class="btn bg-white/10 !py-1.5">กลับแดชบอร์ด</a>
 </div>
 

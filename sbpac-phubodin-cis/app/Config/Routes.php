@@ -88,7 +88,16 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->post('confirm', 'MonitoringController::importConfirm');
     });
     $routes->get('reports/monthly', 'MonitoringController::monthly');
+    $routes->get('reports/monthly/pdf', 'MonitoringController::monthlyPdfDownload');
     $routes->get('gis-map', 'GisMapController::index');
+    $routes->group('gis-map/boundaries', ['filter' => 'role:super_admin,registrar_analyst'], static function ($routes) {
+        $routes->get('/', 'GisMapController::boundaries');
+        $routes->get('export', 'GisMapController::exportBoundaries');
+        $routes->post('import', 'GisMapController::importBoundaries');
+        $routes->post('auto', 'GisMapController::autoBoundaries');
+        $routes->post('(:num)', 'GisMapController::saveBoundary/$1');
+        $routes->post('(:num)/delete', 'GisMapController::deleteBoundary/$1');
+    });
     $routes->get('projects-budget', 'ProjectController::budgetDashboard');
     $routes->get('field-offline', 'FieldOfflineController::index');
     $routes->get('field-offline/bootstrap', 'FieldOfflineController::bootstrap');

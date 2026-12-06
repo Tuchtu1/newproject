@@ -39,6 +39,12 @@ class DataQuality
         $db    = db_connect();
         $s     = static fn (string $v) => $db->escape($v);
 
+        // ชื่อที่ออกเสียงเหมือนกันแต่สะกดต่างกัน (ต้องมีคอลัมน์ first_key/last_key จาก database/09_*.sql)
+        static $keys = null;
+        $keys ??= $db->fieldExists('first_key', 'sample_residents');
+        $sound = $keys ? [['dup_sound', 'dup', 'medium', 'ชื่อออกเสียงเหมือนกันแต่สะกดต่างกัน (หมู่บ้านเดียวกัน อายุต่างไม่เกิน 2 ปี)', 'ชื่อชาติพันธุ์ถอดเป็นอักษรไทยได้หลายแบบ — ตรวจว่าเป็นคนเดียวกันหรือไม่ แล้วแก้ให้สะกดตรงกับเอกสาร',
+            "r.first_key <> '' AND r.last_key <> '' AND EXISTS (SELECT 1 FROM sample_residents d WHERE d.id <> r.id AND d.resident_status = 'active' AND d.village_id = r.village_id AND d.first_key = r.first_key AND d.last_key = r.last_key AND NOT (d.first_name = r.first_name AND d.last_name = r.last_name) AND ABS(CAST(d.age AS SIGNED) - CAST(r.age AS SIGNED)) <= 2)"]] : [];
+
         return [
             ['no_gps', 'missing', 'medium', 'ไม่มีพิกัดบ้าน', 'เปิดแก้ไขแล้วกด “ใช้ตำแหน่งปัจจุบัน” ขณะอยู่ที่บ้าน', 'r.latitude IS NULL OR r.longitude IS NULL OR r.latitude = 0'],
             ['no_house', 'missing', 'low', 'ไม่มีบ้านเลขที่', 'ระบุบ้านเลขที่ เพื่อจัดคนเข้าครัวเรือนได้ถูกต้อง', "r.house_no LIKE '-/%'"],
@@ -48,6 +54,7 @@ class DataQuality
 
             ['dup_name', 'dup', 'high', 'ชื่อ–นามสกุล–ปีเกิดตรงกันในหมู่บ้านเดียวกัน', 'ตรวจว่าเป็นคนเดียวกันหรือไม่ หากซ้ำให้แจ้งผู้ดูแลเพื่อรวมข้อมูล',
                 "EXISTS (SELECT 1 FROM sample_residents d WHERE d.id <> r.id AND d.resident_status = 'active' AND d.village_id = r.village_id AND d.first_name = r.first_name AND d.last_name = r.last_name AND ABS(CAST(d.birth_year_be AS SIGNED) - CAST(r.birth_year_be AS SIGNED)) <= 1)"],
+            ...$sound,
             ['age_odd', 'logic', 'high', 'อายุผิดปกติ (มากกว่า 100 ปี)', 'ตรวจปีเกิดจากเอกสาร', 'r.age > 100'],
             ['birth_mismatch', 'logic', 'medium', 'อายุไม่ตรงกับปีเกิด', 'แก้อายุหรือปีเกิดให้สอดคล้องกัน', "r.birth_year_be IS NOT NULL AND ABS(({$year} - CAST(r.birth_year_be AS SIGNED)) - CAST(r.age AS SIGNED)) > 1"],
             ['kid_degree', 'logic', 'high', 'อายุต่ำกว่า 15 ปี แต่ระดับการศึกษาสูงกว่า ม.3', 'ตรวจระดับการศึกษา', "r.age < 15 AND (r.education_level LIKE '%ม.6%' OR r.education_level LIKE '%ปวช%' OR r.education_level LIKE '%ปริญญา%' OR r.education_level LIKE '%อนุปริญญา%')"],
@@ -83,6 +90,7 @@ class DataQuality
         $db    = db_connect();
         $scope = $this->scopeMoo !== null ? ' AND v.moo_no = ' . (int) $this->scopeMoo : '';
         $out   = [];
+        ThaiName::backfill(); // ระเบียนที่ยังไม่มีคีย์เสียง (เช่น นำเข้าตรงเข้าฐานข้อมูล)
         $total = $db->query("SELECT COUNT(*) n FROM sample_residents r JOIN villages v ON v.id = r.village_id WHERE r.resident_status = 'active'{$scope}")->getRow('n');
         foreach ($this->checks() as [$key, $group, $sev, $label, $hint, $cond]) {
             $base = "FROM sample_residents r JOIN villages v ON v.id = r.village_id JOIN subvillages s ON s.id = r.subvillage_id WHERE r.resident_status = 'active'{$scope} AND ({$cond})";
@@ -105,6 +113,15 @@ class DataQuality
         return ['checks' => $out, 'total' => (int) $total, 'clean' => (int) $total - $bad, 'score' => $total ? round(($total - $bad) / $total * 100, 1) : 100];
     }
 
+    /** รายชื่อที่ออกเสียงเหมือนกับระเบียนนี้ (แสดงในหน้าคุณภาพข้อมูล) */
+    private static function soundMates(array $r): string
+    {
+        $rows = db_connect()->query("SELECT sample_code, first_name, last_name, age FROM sample_residents WHERE id <> ? AND resident_status = 'active' AND village_id = ? AND first_key = ? AND last_key = ? AND NOT (first_name = ? AND last_name = ?) AND ABS(CAST(age AS SIGNED) - ?) <= 2 LIMIT 3",
+            [$r['id'], $r['village_id'], $r['first_key'], $r['last_key'], $r['first_name'], $r['last_name'], (int) $r['age']])->getResultArray();
+
+        return 'คล้าย ' . implode(', ', array_map(static fn ($d) => $d['sample_code'] . ' ' . $d['first_name'] . ' ' . $d['last_name'] . ' (' . $d['age'] . ')', $rows));
+    }
+
     private static function detail(string $key, array $r): string
     {
         return match ($key) {
@@ -118,6 +135,7 @@ class DataQuality
             'pending_old' => 'บันทึกเมื่อ ' . thdate(substr($r['created_at'], 0, 10)),
             'consent_pending', 'consent_refused' => Monitoring::CONSENT[$r['consent_status']] ?? $r['consent_status'],
             'dup_cid' => $r['masked_cid'],
+            'dup_sound' => self::soundMates($r),
             default => $r['legal_card_type'] ?? '',
         };
     }
