@@ -871,7 +871,7 @@ body:has(.savebar) #to-top { bottom: calc(9rem + env(safe-area-inset-bottom)); }
 }
 
 /* ส่วน/คอลัมน์ที่ผู้ดูแลซ่อน (ตั้งค่า → การแสดงผล) — นอก @layer เพื่อชนะคลาส display ทุกตัว */
-[data-off] { display: none !important; }
+[data-off], [data-auto-off] { display: none !important; }
 .admin-hidden-note { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; padding: .5rem .85rem; border-radius: var(--r-md);
   border: 1px dashed var(--border-strong); background: var(--surface-2); color: var(--text-2); font-size: 12.5px; }
 .admin-hidden-note[hidden] { display: none; }

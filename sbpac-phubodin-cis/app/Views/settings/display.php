@@ -10,8 +10,8 @@ $GI = ['ส่วนและกราฟ' => 'layers', 'คอลัมน์�
     <?= csrf_field() ?>
     <div class="flex flex-col lg:flex-row lg:items-end gap-3 justify-between">
         <div>
-            <h2 class="text-xl font-semibold">การแสดงผลข้อมูลพื้นที่</h2>
-            <p class="text-sm muted mt-1 max-w-3xl">ติ๊ก = แสดง · เอาติ๊กออก = ซ่อน สำหรับผู้ใช้ทุกคน (รวมผู้ดูแล) ในหน้าหมวด “ข้อมูลพื้นที่” ·
+            <h2 class="text-xl font-semibold">การแสดงผลแดชบอร์ดและข้อมูลพื้นที่</h2>
+            <p class="text-sm muted mt-1 max-w-3xl">ติ๊ก = แสดง · เอาติ๊กออก = ซ่อน สำหรับผู้ใช้ทุกคน (รวมผู้ดูแล) ในหน้าแดชบอร์ดสถานการณ์และหน้าหมวด “ข้อมูลพื้นที่” ·
                 เป็นการซ่อนจากหน้าจอเท่านั้น ข้อมูลยังอยู่ในระบบ ส่งออก CSV และรายงานยังมีครบ — การปิดบังข้อมูลส่วนบุคคลยังเป็นไปตาม PDPA เดิม</p>
         </div>
         <div class="text-sm muted shrink-0">ซ่อนอยู่ <b class="num" style="color:var(--text)"><?= $totalHidden ?></b> รายการ</div>
@@ -29,7 +29,7 @@ $GI = ['ส่วนและกราฟ' => 'layers', 'คอลัมน์�
             <section id="<?= $page ?>" class="card card-pad scroll-mt-24">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h3 class="card-title"><?= esc($p['label']) ?></h3>
-                    <a href="<?= site_url($page) ?>" target="_blank" class="text-xs underline muted">เปิดหน้านี้ ↗</a>
+                    <a href="<?= site_url($page === 'dashboard' ? '/' : $page) ?>" target="_blank" class="text-xs underline muted">เปิดหน้านี้ ↗</a>
                 </div>
                 <?php foreach ($p['groups'] as $gname => $items): ?>
                     <div class="mt-4" x-data>

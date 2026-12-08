@@ -14,8 +14,9 @@ namespace App\Libraries;
  */
 class DisplayPrefs
 {
-    /** หน้าในหมวด “ข้อมูลพื้นที่” → [ชื่อ, ไฟล์ view ที่อ่านเครื่องหมาย] */
+    /** หน้าที่ตั้งค่าการแสดงผลได้ (แดชบอร์ดสถานการณ์ + หมวด “ข้อมูลพื้นที่”) → [ชื่อ, ไฟล์ view ที่อ่านเครื่องหมาย] */
     public const PAGES = [
+        'dashboard'  => ['แดชบอร์ดสถานการณ์', ['dashboard/index']],
         'villages'   => ['ข้อมูลหมู่บ้าน', ['villages/index', 'villages/detail']],
         'residents'  => ['ข้อมูลประชากรรายบุคคล', ['residents/index']],
         'households' => ['บ้านและครัวเรือน', ['households/index', 'households/show', 'energy/_household_card']],
@@ -183,6 +184,11 @@ class DisplayPrefs
                 preg_match_all("/chart_card\\('([^']+)',\\s*'([^']+)'/u", $src, $m, PREG_SET_ORDER);
                 foreach ($m as [, $id, $t]) {
                     $sec['chart.' . $id] = 'กราฟ: ' . $t;
+                }
+                // ตัวช่วย $chart('id', 'ลำดับ', 'ชื่อกราฟ', ...) ในหน้าแดชบอร์ด
+                preg_match_all("/\\\$chart\\('([^']+)',\\s*'(\\d+)',\\s*'([^']+)'/u", $src, $m, PREG_SET_ORDER);
+                foreach ($m as [, $id, $no, $t]) {
+                    $sec['chart.' . $id] = 'กราฟที่ ' . (int) $no . ': ' . $t;
                 }
                 preg_match_all("/col_attr\\('([^']+)',\\s*'([^']+)'/u", $src, $m, PREG_SET_ORDER);
                 foreach ($m as [, $k, $l]) {

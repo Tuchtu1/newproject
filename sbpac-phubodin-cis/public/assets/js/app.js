@@ -329,8 +329,78 @@
     }
   };
 
+  /* ---------- จัดหน้าอัตโนมัติ เมื่อส่วน/กราฟถูกซ่อนหรือมีจำนวนน้อย ----------
+     1) กล่องที่ทุกอย่างข้างในถูกซ่อน → ซ่อนกล่องนั้นด้วย (ไม่เหลือกรอบว่าง/ระยะห่างค้าง)
+     2) หัวข้อหมวด (.sec-head, [data-auto-head]) ที่เนื้อหาถัดไปถูกซ่อนหมด → ซ่อนหัวข้อ
+     3) ตารางกริดที่แถวไม่เต็ม (เช่น เหลือกราฟ 1 จาก 2 ช่อง หรือ 2 จาก 3 ช่อง) → ขยายชิ้นสุดท้ายของแถวให้เต็มความกว้าง
+     ทำเฉพาะกริดที่มีส่วนถูกซ่อน หรือกริดของการ์ดกราฟ (.chart-card) · คำนวณใหม่เมื่อเปลี่ยนขนาดจอ */
+  App.autoLayout = () => {
+    const root = document.querySelector("main") || document.body;
+    root.querySelectorAll("[data-auto-span]").forEach((e) => { e.style.gridColumn = ""; e.removeAttribute("data-auto-span"); });
+    root.querySelectorAll("[data-auto-off]").forEach((e) => e.removeAttribute("data-auto-off"));
+    const hidden = [...root.querySelectorAll("[data-off]")];
+    const charts = [...root.querySelectorAll(".chart-card")];
+    if (!hidden.length && !charts.length) return;
+    const gone = (e) => e.hasAttribute("data-off") || e.hasAttribute("data-auto-off") || e.tagName === "SCRIPT" || e.tagName === "STYLE";
+    const depth = (e) => { let n = 0; while ((e = e.parentElement)) n++; return n; };
+
+    // 1) กล่องว่าง (ไล่จากชั้นในสุดออกมา)
+    const cand = new Set();
+    hidden.forEach((h) => { for (let p = h.parentElement; p && p !== root; p = p.parentElement) cand.add(p); });
+    [...cand].sort((a, b) => depth(b) - depth(a)).forEach((el) => {
+      if (!el.children.length || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return;
+      if ([...el.children].every(gone)) el.setAttribute("data-auto-off", "");
+    });
+    // 2) หัวข้อหมวดที่ไม่มีเนื้อหาเหลือ
+    root.querySelectorAll(".sec-head, [data-auto-head]").forEach((h) => {
+      const body = [];
+      for (let s = h.nextElementSibling; s && !s.matches(".sec-head, [data-auto-head]"); s = s.nextElementSibling) if (s.tagName !== "SCRIPT") body.push(s);
+      if (body.length && body.every((s) => gone(s) || getComputedStyle(s).display === "none")) h.setAttribute("data-auto-off", "");
+    });
+    // 3) เติมแถวที่ไม่เต็มในกริด
+    const grids = new Set();
+    cand.forEach((el) => grids.add(el));
+    charts.forEach((c) => c.parentElement && grids.add(c.parentElement));
+    grids.forEach((g) => {
+      if (g.hasAttribute("data-auto-off")) return;
+      const cs = getComputedStyle(g);
+      if (cs.display !== "grid") return;
+      const tracks = cs.gridTemplateColumns.split(" ").map(parseFloat).filter((x) => x > 0);
+      if (tracks.length < 2) return;
+      const gap = parseFloat(cs.columnGap) || 0;
+      for (let guard = 0; guard < 12; guard++) {
+        const gl = g.getBoundingClientRect().left + parseFloat(cs.paddingLeft || 0);
+        const starts = []; let x = gl;
+        tracks.forEach((w) => { starts.push(x); x += w + gap; });
+        const items = [...g.children].filter((c) => !gone(c) && getComputedStyle(c).display !== "none" && getComputedStyle(c).position !== "absolute");
+        if (!items.length) break;
+        const rows = new Map();
+        items.forEach((c) => { const t = Math.round(c.getBoundingClientRect().top); (rows.get(t) || rows.set(t, []).get(t)).push(c); });
+        let fixed = false;
+        for (const row of rows.values()) {
+          const last = row.reduce((a, b) => (b.getBoundingClientRect().right > a.getBoundingClientRect().right ? b : a));
+          const r = last.getBoundingClientRect();
+          const free = starts.filter((s) => s >= r.right - 1).length;
+          if (!free) continue;
+          const span = starts.filter((s) => s >= r.left - 1 && s < r.right - 1).length || 1;
+          last.style.gridColumn = "span " + Math.min(tracks.length, span + free);
+          last.setAttribute("data-auto-span", "");
+          fixed = true;
+          break;
+        }
+        if (!fixed) break;
+      }
+    });
+    // แผนที่ (Leaflet) ปรับขนาดตามเมื่อกล่องถูกขยาย
+    if (root.querySelector("[data-auto-span]")) setTimeout(() => window.dispatchEvent(new Event("resize")), 50);
+  };
+  let autoT, autoW = innerWidth;
+  window.addEventListener("resize", () => { if (innerWidth === autoW) return; autoW = innerWidth; clearTimeout(autoT); autoT = setTimeout(App.autoLayout, 200); });
+  window.addEventListener("load", () => App.autoLayout());
+
   document.addEventListener("DOMContentLoaded", () => {
     App.hideCols();
+    App.autoLayout();
     App.initMotion();
     App.observe();
     App.renderNet();
