@@ -11,6 +11,7 @@
     <?= view('partials/theme_boot') ?>
 </head>
 <body class="min-h-screen overflow-x-hidden">
+<?= view('partials/page_loader', ['plText' => 'กำลังเข้าสู่ระบบ']) ?>
 <div class="min-h-screen grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
     <!-- ด้านข้อมูลโครงการ -->
     <section class="hidden lg:flex flex-col justify-between p-10 xl:p-14 text-white relative overflow-hidden" style="background:color-mix(in srgb,var(--accent-base) 90%,#04060c)">
@@ -102,7 +103,7 @@
     document.querySelectorAll('.demo').forEach((b) => b.addEventListener('click', () => {
         document.getElementById('username').value = b.dataset.user;
         document.getElementById('password').value = 'Sbpac@2569';
-        document.getElementById('loginForm').submit();
+        document.getElementById('loginForm').requestSubmit();
     }));
 </script>
 <?php endif ?>

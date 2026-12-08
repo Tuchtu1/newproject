@@ -18,6 +18,7 @@ class EducationController extends BaseController
 
         return view('education/index', [
             'e'        => Education::forCurrentUser()->analyze(),
+            'ov'       => Education::forCurrentUser()->overview(),
             'villages' => db_connect()->table('villages')->select('id, moo_no, village_name_th')->orderBy('moo_no')->get()->getResultArray(),
             'types'    => self::SCHOOL_TYPES,
             'nav'      => 'education',

@@ -21,9 +21,30 @@ class AnalyticsApiController extends BaseController
             ->select('r.*, v.moo_no, s.subvillage_name_th')->orderBy('r.vuln_score', 'DESC')->orderBy('r.sample_code')
             ->get()->getResultArray();
 
-        $cs = \App\Libraries\Assistance::caseStatus();
+        $cs  = \App\Libraries\Assistance::caseStatus();
+        $occ = self::occMap(array_column($rows, 'id'));
 
-        return $this->response->setJSON(['count' => count($rows), 'data' => array_map(static fn ($r) => ResidentService::present($r) + ['assist' => $cs[(int) $r['id']]['status'] ?? 'none'], $rows)]);
+        return $this->response->setJSON(['count' => count($rows), 'data' => array_map(static function ($r) use ($cs, $occ) {
+            $out = \App\Libraries\DisplayPrefs::scrubResident(ResidentService::present($r) + ['assist' => $cs[(int) $r['id']]['status'] ?? 'none']);
+            // อาชีพละเอียด (ประเภท → อาชีพ) — ไม่ส่งถ้าผู้ดูแลซ่อนคอลัมน์อาชีพ
+            $out['occs'] = array_key_exists('occupation', $out) && $out['occupation'] === null ? [] : ($occ[(int) $r['id']] ?? []);
+
+            return $out;
+        }, $rows)]);
+    }
+
+    /** [resident_id => [['c' => ประเภท, 'n' => อาชีพ, 'm' => หลัก?], ...]] อาชีพหลักก่อน */
+    private static function occMap(array $ids): array
+    {
+        $map = [];
+        foreach (array_chunk($ids, 2000) as $chunk) {
+            foreach (db_connect()->table('resident_occupations')->select('resident_id, category, occupation, is_main')->whereIn('resident_id', $chunk)
+                ->orderBy('is_main', 'DESC')->orderBy('id')->get()->getResultArray() as $o) {
+                $map[(int) $o['resident_id']][] = ['c' => $o['category'], 'n' => $o['occupation'], 'm' => (bool) $o['is_main']];
+            }
+        }
+
+        return $map;
     }
 
     public function residentDetail(string $code)
@@ -34,6 +55,10 @@ class AnalyticsApiController extends BaseController
         }
         Pdpa::audit('VIEW_PROFILE', $r['sample_code']);
         $out = ResidentService::present($r, true);
+        $occ = \App\Libraries\Occupations::of((int) $r['id']);
+        if ($occ) {
+            $out['fields']['occ_detail'] = implode(', ', array_map(static fn ($o) => $o['c'] . ' › ' . $o['n'] . ($o['m'] && count($occ) > 1 ? ' (หลัก)' : ''), $occ));
+        }
         if ($r['household_id']) {
             $h = db_connect()->table('households')->select('id, house_code, house_no, house_condition')->where('id', $r['household_id'])->get()->getRowArray();
             $h['members'] = array_map(static fn ($m) => ['code' => $m['sample_code'], 'name' => $m['prefix'] . $m['first_name'], 'age' => (int) $m['age'], 'rel' => $m['relation_to_head'], 'score' => (int) $m['vuln_score'], 'tier' => VulnerabilityScorer::tierKey($m['alert_tier'])],
@@ -46,7 +71,8 @@ class AnalyticsApiController extends BaseController
         $out['changes'] = can('super_admin', 'registrar_analyst') ? \App\Libraries\Monitoring::changes((int) $r['id'], 25) : null;
         $out['registry'] = ['mode' => \App\Libraries\CivilRegistry::mode(), 'status' => $r['registry_status'], 'label' => \App\Libraries\CivilRegistry::STATUS_LABEL[$r['registry_status'] ?? ''] ?? null, 'at' => $r['registry_checked_at']];
 
-        return $this->response->setJSON($out);
+        // ตัดข้อมูลที่ผู้ดูแลซ่อน (ตั้งค่า → การแสดงผล) ออกก่อนส่งให้เบราว์เซอร์
+        return $this->response->setJSON(\App\Libraries\DisplayPrefs::scrubResident($out));
     }
 
     public function revealCid(string $code)

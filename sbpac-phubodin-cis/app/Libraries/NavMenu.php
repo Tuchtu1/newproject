@@ -24,11 +24,13 @@ class NavMenu
         'dashboard'  => ['แดชบอร์ดสถานการณ์', 'ภาพรวม', 'dashboard', '/', null],
         'gis'        => ['แผนที่ GIS', 'แผนที่', 'map', 'gis-map', null],
         'villages'   => ['ข้อมูลหมู่บ้าน', 'หมู่บ้าน', 'village', 'villages', null],
-        'residents'  => ['ทะเบียนประชากร', 'ประชากร', 'users', 'residents', null],
-        'households' => ['ครัวเรือนและบ้าน', 'ครัวเรือน', 'home', 'households', null],
+        'residents'  => ['ข้อมูลประชากร', 'ประชากร', 'users', 'residents', null],
+        'households' => ['บ้านและครัวเรือน', 'ครัวเรือน', 'home', 'households', null],
         'population' => ['การเปลี่ยนแปลงประชากร', 'ประชากรศาสตร์', 'chart', 'population', null],
         'education'  => ['การศึกษา', 'การศึกษา', 'book', 'education', null],
         'energy'     => ['พลังงานและไฟฟ้า', 'ไฟฟ้า', 'bolt', 'energy', null],
+        'occupations'   => ['อาชีพ', 'อาชีพ', 'briefcase', 'occupations', null],
+        'participation' => ['การเข้าร่วมโครงการ', 'โครงการ', 'leaf', 'participation', null],
         'assistance' => ['ติดตามการช่วยเหลือ', 'ช่วยเหลือ', 'heart', 'assistance', null],
         'fieldwork'  => ['งานภาคสนาม', 'งาน', 'gps', 'fieldwork', ['super_admin', 'registrar_analyst', 'field_officer']],
         'quality'    => ['คุณภาพข้อมูล', 'คุณภาพ', 'check', 'data-quality', ['super_admin', 'registrar_analyst']],
@@ -48,7 +50,7 @@ class NavMenu
 
     public const DEFAULT_GROUPS = [
         ['g1', 'ภาพรวม', ['dashboard', 'gis']],
-        ['g2', 'ข้อมูลพื้นที่', ['villages', 'residents', 'households', 'population', 'education', 'energy']],
+        ['g2', 'ข้อมูลพื้นที่', ['villages', 'residents', 'households', 'population', 'education', 'occupations', 'participation', 'energy']],
         ['g3', 'การดำเนินงาน', ['assistance', 'fieldwork', 'registry', 'projects', 'offline', 'gallery']],
         ['g5', 'ข้อมูลและรายงาน', ['quality', 'import', 'monthly', 'emails']],
         ['g4', 'ระบบ', ['users', 'settings', 'audit', 'about']],
@@ -67,7 +69,7 @@ class NavMenu
 
     public const ICONS = ['dashboard', 'map', 'village', 'users', 'home', 'chart', 'book', 'heart', 'link', 'wallet', 'wifi-off', 'sparkles', 'presentation',
         'id', 'layers', 'shield', 'info', 'flag', 'target', 'leaf', 'bolt', 'droplet', 'road', 'cap', 'bus', 'bed', 'meal', 'mail', 'database', 'bulb',
-        'cog', 'scale', 'alert', 'clock', 'printer', 'download', 'monitor', 'gps', 'search', 'filter', 'eye', 'lock', 'check'];
+        'cog', 'scale', 'briefcase', 'pencil', 'alert', 'clock', 'printer', 'download', 'monitor', 'gps', 'search', 'filter', 'eye', 'lock', 'check'];
 
     /** ต้องมองเห็นเสมอสำหรับผู้ดูแลระบบ (กันผู้ดูแลซ่อนทางกลับมาแก้เมนู) */
     public const PINNED = ['settings'];

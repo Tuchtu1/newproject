@@ -56,10 +56,25 @@ class IntegrationController extends BaseController
     public function saveAppearance()
     {
         $in = $this->request->getPost();
+        // สีที่เพิ่มเอง (ชื่อ + รหัสสี) ไม่ซ้ำ ไม่เกิน MAX_COLORS
+        $colors = [];
+        foreach ((array) ($in['ui_colors_c'] ?? []) as $i => $c) {
+            $c = strtolower(trim((string) $c));
+            if (UiTheme::isHex($c) && ! isset($colors[$c]) && count($colors) < UiTheme::MAX_COLORS) {
+                $colors[$c] = ['n' => mb_substr(trim(strip_tags((string) ($in['ui_colors_n'][$i] ?? ''))), 0, 30) ?: $c, 'c' => $c];
+            }
+        }
+        $accent = (string) ($in['ui_accent'] ?? '');
+        if (UiTheme::isHex($accent)) {
+            $accent = isset($colors[strtolower($accent)]) ? strtolower($accent) : '';
+        } elseif (! in_array($accent, UiTheme::ACCENTS, true)) {
+            $accent = '';
+        }
         Branding::save([
             'ui_preset' => isset(UiTheme::PRESETS[$in['ui_preset'] ?? '']) ? $in['ui_preset'] : 'civic',
             'ui_motion' => isset(UiTheme::MOTIONS[$in['ui_motion'] ?? '']) ? $in['ui_motion'] : 'lively',
-            'ui_accent' => in_array($in['ui_accent'] ?? '', UiTheme::ACCENTS, true) ? $in['ui_accent'] : '',
+            'ui_accent' => $accent,
+            'ui_colors' => json_encode(array_values($colors), JSON_UNESCAPED_UNICODE),
             'ui_lock'   => isset($in['ui_lock']) ? '1' : '0',
         ]);
         Pdpa::audit('UPDATE_SETTINGS');
@@ -68,6 +83,33 @@ class IntegrationController extends BaseController
     }
 
     // ---------------------------------------------------------------- menu
+    // ---------------------------------------------------------------- display (ซ่อนส่วน/คอลัมน์/ช่องข้อมูล)
+    public function display()
+    {
+        return $this->page('display', ['catalog' => \App\Libraries\DisplayPrefs::catalog(), 'hidden' => \App\Libraries\DisplayPrefs::hidden()]);
+    }
+
+    /** ฟอร์มส่งคีย์ที่ “แสดง” (ติ๊กไว้) → ที่เหลือคือซ่อน */
+    public function saveDisplay()
+    {
+        $shown = array_fill_keys((array) $this->request->getPost('show'), true);
+        $hide  = [];
+        foreach (\App\Libraries\DisplayPrefs::catalog() as $p) {
+            foreach ($p['groups'] as $items) {
+                foreach (array_keys($items) as $k) {
+                    if (! isset($shown[$k])) {
+                        $hide[] = $k;
+                    }
+                }
+            }
+        }
+        $n = \App\Libraries\DisplayPrefs::save($hide);
+        Pdpa::audit('UPDATE_DISPLAY', 'hidden=' . $n);
+
+        return redirect()->to(site_url('settings/display') . '#' . preg_replace('/[^a-z]/', '', (string) $this->request->getPost('page')))
+            ->with('success', $n ? 'บันทึกแล้ว · ซ่อนอยู่ ' . $n . ' รายการ' : 'บันทึกแล้ว · แสดงทุกรายการ');
+    }
+
     public function menu()
     {
         return $this->page('menu', ['cfg' => NavMenu::config()]);

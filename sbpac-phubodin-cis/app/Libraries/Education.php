@@ -134,6 +134,100 @@ class Education
         return $b->get()->getResultArray();
     }
 
+    /** กลุ่มระดับชั้นสำหรับนับจำนวนเด็กแต่ละระดับ */
+    public const GRADE_GROUPS = ['ศพด./อนุบาล', 'ประถมศึกษา', 'มัธยมศึกษาตอนต้น', 'มัธยมศึกษาตอนปลาย', 'อาชีวศึกษา (ปวช.)', 'กศน.', 'อุดมศึกษา'];
+
+    public static function gradeGroup(?string $g): ?string
+    {
+        $g = (string) $g;
+
+        return match (true) {
+            $g === ''                       => null,
+            str_starts_with($g, 'อนุบาล'), str_contains($g, 'ศพด') => 'ศพด./อนุบาล',
+            str_starts_with($g, 'ป.')       => 'ประถมศึกษา',
+            in_array($g, ['ม.1', 'ม.2', 'ม.3'], true) => 'มัธยมศึกษาตอนต้น',
+            str_starts_with($g, 'ม.')       => 'มัธยมศึกษาตอนปลาย',
+            str_starts_with($g, 'ปวช')      => 'อาชีวศึกษา (ปวช.)',
+            str_contains($g, 'กศน')         => 'กศน.',
+            str_starts_with($g, 'อุดมศึกษา') => 'อุดมศึกษา',
+            default                         => null,
+        };
+    }
+
+    /**
+     * ภาพรวมการศึกษา (ปรับแก้ครั้งที่ 1): ทั้งพื้นที่ + รายหมู่บ้าน
+     * นับเป็นจำนวนคน แยกเพศ / สัญชาติ — [total, male, female, thai, non]
+     */
+    public function overview(): array
+    {
+        $rows    = $this->rows();
+        $blank   = static fn () => ['total' => 0, 'male' => 0, 'female' => 0, 'thai' => 0, 'non' => 0];
+        $add     = static function (array &$c, array $r): void {
+            $c['total']++;
+            if ($r['gender'] === 'ชาย') {
+                $c['male']++;
+            } elseif ($r['gender'] === 'หญิง') {
+                $c['female']++;
+            }
+            $r['nationality'] === 'ไทย' ? $c['thai']++ : $c['non']++;
+        };
+        $schools = $this->db->table('schools s')->select('s.id, s.school_name, s.school_type, s.levels, s.in_area, v.moo_no')
+            ->join('villages v', 'v.id = s.village_id', 'left')->orderBy('v.moo_no')->orderBy('s.min_age')->get()->getResultArray();
+        $scopes  = ['all' => 'ภาพรวมทั้งสามหมู่บ้าน'];
+        foreach ($this->db->table('villages')->select('moo_no, village_name_th')->orderBy('moo_no')->get()->getResultArray() as $v) {
+            if (! $this->scopeMoo || (int) $v['moo_no'] === $this->scopeMoo) {
+                $scopes[(int) $v['moo_no']] = $v['village_name_th'];
+            }
+        }
+        if ($this->scopeMoo) {
+            unset($scopes['all']);
+        }
+
+        $out = [];
+        foreach ($scopes as $key => $label) {
+            $o = ['label' => $label, 'school_age' => $blank(), 'in' => $blank(), 'out' => $blank(), 'under3' => $blank(), 'higher' => $blank(),
+                'grades' => array_fill_keys(self::GRADE_GROUPS, $blank()), 'schools' => [], 'students' => $blank()];
+            $bySchool = [];
+            foreach ($rows as $r) {
+                if ($key !== 'all' && (int) $r['moo_no'] !== $key) {
+                    continue;
+                }
+                $age = (int) $r['age'];
+                $in  = $r['school_status'] === 'กำลังเรียน';
+                if ($age >= 3 && $age <= 18) {
+                    $add($o['school_age'], $r);
+                    $add($o[$in ? 'in' : 'out'], $r);
+                }
+                if ($age < 3 && ! $in) {
+                    $add($o['under3'], $r);
+                }
+                $grp = $in ? self::gradeGroup($r['grade_level']) : null;
+                if ($grp === 'อุดมศึกษา') {
+                    $add($o['higher'], $r);
+                }
+                if ($grp) {
+                    $add($o['grades'][$grp], $r);
+                }
+                if ($in && $r['school_id']) {
+                    $bySchool[(int) $r['school_id']] ??= $blank();
+                    $add($bySchool[(int) $r['school_id']], $r);
+                }
+            }
+            foreach ($schools as $sc) {
+                $mine = $key === 'all' ? (int) $sc['in_area'] === 1 : (int) $sc['moo_no'] === $key;
+                if ($mine) {
+                    $o['schools'][] = $sc + ['n' => $bySchool[(int) $sc['id']] ?? $blank()];
+                    foreach ($bySchool[(int) $sc['id']] ?? [] as $k => $v) {
+                        $o['students'][$k] += $v;
+                    }
+                }
+            }
+            $out[$key] = $o;
+        }
+
+        return $out;
+    }
+
     public function analyze(): array
     {
         $rows = $this->rows();

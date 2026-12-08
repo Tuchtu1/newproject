@@ -87,10 +87,10 @@ $u = session('user');
 
     <h2 class="sec page-break">6. บัญชีรายชื่อกลุ่มวิกฤต (สีแดง) <?= $t['red'] ?> ราย เรียงตามคะแนน</h2>
     <table class="rpt w-full border-collapse">
-        <thead><tr><th>#</th><th>รหัส</th><th>ชื่อ-สกุล</th><th>อายุ</th><th>พื้นที่</th><th>คะแนน</th><th>ความต้องการ</th></tr></thead>
+        <thead><tr><th>#</th><th>รหัส</th><th>ชื่อ-สกุล</th><?php $hf = \App\Libraries\DisplayPrefs::hiddenFields(); $showAge = empty($hf['age']); $showArea = empty($hf['moo_no']); $showScore = empty($hf['vuln_score']); ?><?= $showAge ? '<th>อายุ</th>' : '' ?><?= $showArea ? '<th>พื้นที่</th>' : '' ?><?= $showScore ? '<th>คะแนน</th>' : '' ?><th>ความต้องการ</th></tr></thead>
         <tbody>
         <?php foreach ($s['top_red'] as $i => $r): ?>
-            <tr><td class="text-center"><?= $i + 1 ?></td><td><?= esc($r['code']) ?></td><td><?= esc($r['name']) ?></td><td class="text-right"><?= $r['age'] ?></td><td>ม.<?= $r['moo'] ?> <?= esc($r['subvillage']) ?></td><td class="text-right"><?= $r['score'] ?></td><td><?= esc(preg_replace('/\s*\(.*$/u', '', $r['need'])) ?></td></tr>
+            <tr><td class="text-center"><?= $i + 1 ?></td><td><?= esc($r['code']) ?></td><td><?= esc($r['name']) ?></td><?php if ($showAge): ?><td class="text-right"><?= $r['age'] ?></td><?php endif ?><?php if ($showArea): ?><td>ม.<?= $r['moo'] ?> <?= esc($r['subvillage']) ?></td><?php endif ?><?php if ($showScore): ?><td class="text-right"><?= $r['score'] ?></td><?php endif ?><td><?= esc(preg_replace('/\s*\(.*$/u', '', $r['need'])) ?></td></tr>
         <?php endforeach ?>
         </tbody>
     </table>

@@ -48,7 +48,7 @@ $toneCol = ['good' => '#0aac23', 'warn' => '#e0a100', 'bad' => '#dc3c3d'];
 </section>
 
 <!-- insights -->
-<section class="mt-5 grid md:grid-cols-2 xl:grid-cols-4 gap-3">
+<section<?= hide_attr('population.insights', 'การ์ดข้อค้นพบสำคัญ') ?> class="mt-5 grid md:grid-cols-2 xl:grid-cols-4 gap-3">
     <?php foreach ($p['insights'] as $i => $in): ?>
         <div class="tint-card reveal" style="--k:<?= $toneCol[$in['tone']] ?>">
             <div class="flex items-center gap-2 text-sm font-semibold"><?= icon($in['icon'], 'w-4 h-4') ?><?= esc($in['title']) ?></div>
@@ -112,7 +112,7 @@ $evLegend = [['var(--s1)', 'เกิด'], ['var(--s2)', 'ตาย'], ['var(--
         'q' => 'จำนวนคนในแต่ละช่วงอายุ 5 ปี แยกชาย (ซ้าย) และหญิง (ขวา)', 'key' => $kPyr, 'tone' => 'warn', 'h' => 'h-[26rem]', 'y' => 'ช่วงอายุ (ปี)', 'x' => '← ชาย (คน) · หญิง (คน) →',
         'read' => '<ul><li>แต่ละแถว = ช่วงอายุ 5 ปี (ล่างสุด = เด็ก 0–4 ปี, บนสุด = 80 ปีขึ้นไป)</li><li><b style="color:var(--s1)">ฝั่งซ้าย</b> = ชาย · <b style="color:var(--s5)">ฝั่งขวา</b> = หญิง · ยิ่งยาวยิ่งมีคนมาก</li><li>ฐานกว้าง = เด็กมาก · ฐานแคบลง = เกิดน้อยลง</li><li>ส่วนกลางคอด = วัยแรงงานหายไป (ย้ายออก)</li></ul>',
     ]) ?>
-    <section class="chart-card reveal">
+    <section class="chart-card reveal"<?= hide_attr('population.dependency', 'โครงสร้างอายุและภาระพึ่งพิง') ?>>
         <header class="chart-head"><div class="flex items-start gap-3 min-w-0"><span class="chart-ico"><?= icon('scale', 'w-5 h-5') ?></span><div class="min-w-0">
         <div class="chart-tag"><span class="fig-no"></span><span>ภาระพึ่งพิง</span></div><h3 class="card-title">โครงสร้างอายุและภาระพึ่งพิง</h3>
         <p class="card-sub">วัยแรงงาน 100 คน ต้องดูแลเด็กและผู้สูงอายุกี่คน · ใช้วางแผนสวัสดิการ</p></div></div></header>
@@ -163,10 +163,10 @@ $evLegend = [['var(--s1)', 'เกิด'], ['var(--s2)', 'ตาย'], ['var(--
 
 <!-- tables -->
 <div class="mt-4 grid xl:grid-cols-2 gap-4">
-    <section class="card overflow-hidden reveal">
+    <section class="card overflow-hidden reveal"<?= hide_attr('population.rates', 'ตารางอัตราชีพรายปี') ?>>
         <div class="card-pad pb-3"><h3 class="card-title">อัตราชีพรายปี</h3><p class="card-sub">ต่อประชากรกลางปี 1,000 คน · * ปีปัจจุบันยังไม่ครบปี (ในวงเล็บ = ปรับเป็นอัตราทั้งปี)</p></div>
-        <div class="overflow-x-auto"><table class="table">
-            <thead><tr><th>ปี</th><th class="text-right">ประชากรต้นปี</th><th class="text-right">อัตราเกิด</th><th class="text-right">อัตราตาย</th><th class="text-right">ย้ายถิ่นสุทธิ</th><th class="text-right">อัตราเพิ่ม %</th></tr></thead>
+        <div class="overflow-x-auto"><table class="table" data-tbl="pop-rates">
+            <thead><tr><th>ปี</th><th class="text-right"<?= col_attr('population.r_start', 'อัตราชีพ › ประชากรต้นปี') ?>>ประชากรต้นปี</th><th class="text-right"<?= col_attr('population.r_birth', 'อัตราชีพ › อัตราเกิด') ?>>อัตราเกิด</th><th class="text-right"<?= col_attr('population.r_death', 'อัตราชีพ › อัตราตาย') ?>>อัตราตาย</th><th class="text-right"<?= col_attr('population.r_mig', 'อัตราชีพ › ย้ายถิ่นสุทธิ') ?>>ย้ายถิ่นสุทธิ</th><th class="text-right"<?= col_attr('population.r_growth', 'อัตราชีพ › อัตราเพิ่ม %') ?>>อัตราเพิ่ม %</th></tr></thead>
             <tbody>
             <?php foreach ($p['series'] as $s): ?>
                 <tr>
@@ -181,10 +181,10 @@ $evLegend = [['var(--s1)', 'เกิด'], ['var(--s2)', 'ตาย'], ['var(--
             </tbody>
         </table></div>
     </section>
-    <section class="card overflow-hidden reveal">
+    <section class="card overflow-hidden reveal"<?= hide_attr('population.villages', 'ตารางเปรียบเทียบรายหมู่บ้าน') ?>>
         <div class="card-pad pb-3"><h3 class="card-title">เปรียบเทียบรายหมู่บ้าน (<?= $p['first_year'] ?>–<?= $p['now_year'] ?>)</h3><p class="card-sub">ประชากรต้นช่วงคำนวณย้อนจากเหตุการณ์ที่บันทึก</p></div>
-        <div class="overflow-x-auto"><table class="table">
-            <thead><tr><th>หมู่บ้าน</th><th class="text-right">เกิด</th><th class="text-right">ตาย</th><th class="text-right">เข้า</th><th class="text-right">ออก</th><th class="text-right">ต้นช่วง → ปัจจุบัน</th><th class="text-right">เปลี่ยนแปลง</th></tr></thead>
+        <div class="overflow-x-auto"><table class="table" data-tbl="pop-villages">
+            <thead><tr><th>หมู่บ้าน</th><th class="text-right"<?= col_attr('population.v_birth', 'รายหมู่บ้าน › เกิด') ?>>เกิด</th><th class="text-right"<?= col_attr('population.v_death', 'รายหมู่บ้าน › ตาย') ?>>ตาย</th><th class="text-right"<?= col_attr('population.v_in', 'รายหมู่บ้าน › ย้ายเข้า') ?>>เข้า</th><th class="text-right"<?= col_attr('population.v_out', 'รายหมู่บ้าน › ย้ายออก') ?>>ออก</th><th class="text-right"<?= col_attr('population.v_span', 'รายหมู่บ้าน › ต้นช่วง → ปัจจุบัน') ?>>ต้นช่วง → ปัจจุบัน</th><th class="text-right"<?= col_attr('population.v_change', 'รายหมู่บ้าน › เปลี่ยนแปลง') ?>>เปลี่ยนแปลง</th></tr></thead>
             <tbody>
             <?php foreach ($p['by_village'] as $v): ?>
                 <tr>
@@ -201,7 +201,7 @@ $evLegend = [['var(--s1)', 'เกิด'], ['var(--s2)', 'ตาย'], ['var(--
 </div>
 
 <!-- recent -->
-<section class="card card-pad mt-4 reveal">
+<section class="card card-pad mt-4 reveal"<?= hide_attr('population.recent', 'เหตุการณ์ล่าสุด') ?>>
     <h3 class="card-title mb-3">เหตุการณ์ล่าสุด</h3>
     <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-2">
         <?php foreach ($recent as $e): [$l, $c] = $evMeta[$e['event_type']]; ?>

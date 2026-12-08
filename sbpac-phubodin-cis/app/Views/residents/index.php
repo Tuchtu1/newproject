@@ -6,7 +6,7 @@
     <!-- header -->
     <div class="flex flex-col lg:flex-row lg:items-end gap-4 justify-between">
         <div>
-            <h2 class="text-xl sm:text-2xl font-semibold">ทะเบียนประชากรรายบุคคล <span class="muted font-normal text-base">(<span x-text="nf(all.length)"></span> คน · สำรวจเชิงลึก <span x-text="nf(all.filter(r => r.is_sample).length)"></span> คน)</span></h2>
+            <h2 class="text-xl sm:text-2xl font-semibold">ข้อมูลประชากรรายบุคคล <span class="muted font-normal text-base">(<span x-text="nf(all.length)"></span> คน · สำรวจเชิงลึก <span x-text="nf(all.filter(r => r.is_sample).length)"></span> คน)</span></h2>
             <p class="text-sm muted mt-1">คลิกรายชื่อเพื่อเปิดโปรไฟล์ 360° · ข้อมูลเลขประจำตัวถูกซ่อนตามมาตรฐาน PDPA</p>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -21,7 +21,7 @@
     </div>
 
     <!-- tier summary chips -->
-    <div class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3"<?= hide_attr('residents.tiers', 'การ์ดสรุปจำนวนตามระดับ (ทั้งหมด/แดง/เหลือง/เขียว)') ?>>
         <template x-for="t in tierCards" :key="t.key">
             <button @click="f.tier = (f.tier === t.key ? '' : t.key)" class="card p-3.5 text-left transition"
                     :class="f.tier === t.key ? 'ring-2 ring-offset-2 ring-offset-transparent' : ''" :style="f.tier === t.key ? '--tw-ring-color:' + t.color : ''">
@@ -33,6 +33,47 @@
             </button>
         </template>
     </div>
+
+    <!-- ตัวเลขสรุปที่แปรผันตามตัวกรอง -->
+    <section class="card card-pad mt-5"<?= hide_attr('residents.summary', 'ตัวเลขสรุปตามเงื่อนไขที่เลือก (หมู่/กลุ่มบ้าน/สัญชาติ/เพศ/อายุ)') ?>>
+        <div class="flex flex-wrap items-end justify-between gap-2">
+            <div>
+                <div class="text-xs muted" x-text="stats.scope"></div>
+                <div class="text-3xl font-semibold num leading-tight"><span x-text="nf(stats.total)"></span> <span class="text-base font-normal muted">คน</span></div>
+            </div>
+            <p class="text-[11px] muted">ตัวเลขเปลี่ยนตามเงื่อนไขที่เลือก · คลิกรายการเพื่อกรอง</p>
+        </div>
+        <div class="mt-4 grid md:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div>
+                <div class="text-xs font-semibold mb-1.5" x-text="f.moo ? 'แยกตามกลุ่มบ้าน' : 'แยกตามหมู่บ้าน'"></div>
+                <template x-for="g in stats.areas" :key="g.key">
+                    <button type="button" @click="f.moo ? (f.subvillage = f.subvillage == g.key ? '' : g.key) : (f.moo = String(g.key))" class="w-full flex justify-between text-sm py-1 border-b hairline hover:text-[var(--accent)]">
+                        <span x-text="g.label"></span><b class="num" x-text="nf(g.n)"></b>
+                    </button>
+                </template>
+            </div>
+            <div>
+                <div class="text-xs font-semibold mb-1.5">สัญชาติ</div>
+                <button type="button" @click="f.nationality = f.nationality === 'thai' ? '' : 'thai'" class="w-full flex justify-between text-sm py-1 border-b hairline hover:text-[var(--accent)]"><span>สัญชาติไทย</span><b class="num" x-text="nf(stats.thai)"></b></button>
+                <button type="button" @click="f.nationality = f.nationality === 'non' ? '' : 'non'" class="w-full flex justify-between text-sm py-1 border-b hairline hover:text-[var(--accent)]"><span>ไม่มีสัญชาติไทย</span><b class="num" x-text="nf(stats.non)"></b></button>
+                <div class="text-xs font-semibold mt-3 mb-1.5">เพศ</div>
+                <button type="button" @click="f.gender = f.gender === 'ชาย' ? '' : 'ชาย'" class="w-full flex justify-between text-sm py-1 border-b hairline hover:text-[var(--accent)]"><span>ชาย</span><b class="num" x-text="nf(stats.male)"></b></button>
+                <button type="button" @click="f.gender = f.gender === 'หญิง' ? '' : 'หญิง'" class="w-full flex justify-between text-sm py-1 border-b hairline hover:text-[var(--accent)]"><span>หญิง</span><b class="num" x-text="nf(stats.female)"></b></button>
+            </div>
+            <div class="xl:col-span-2">
+                <div class="text-xs font-semibold mb-1.5">ช่วงอายุ</div>
+                <div class="grid grid-cols-2 gap-x-4">
+                    <template x-for="b in stats.ages" :key="b.band">
+                        <button type="button" @click="f.age = f.age === b.band ? '' : b.band" class="flex items-center gap-2 text-sm py-1 border-b hairline hover:text-[var(--accent)]" :class="f.age === b.band ? 'font-semibold' : ''">
+                            <span class="w-20 text-left" x-text="b.label"></span>
+                            <span class="flex-1 h-1.5 rounded-full surface-2 overflow-hidden"><span class="block h-full" :style="{ background: 'var(--accent)', width: (stats.total ? b.n / stats.total * 100 : 0) + '%' }"></span></span>
+                            <b class="num w-12 text-right" x-text="nf(b.n)"></b>
+                        </button>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </section>
 
     <!-- filters -->
     <div class="card p-3 sm:p-4 mt-4 md:sticky md:top-16 z-10 sticky-filter">
@@ -62,6 +103,15 @@
                 <option value="">ทุกความต้องการ</option>
                 <?php foreach ($needs as $nd): ?><option value="<?= esc(mb_substr($nd, 0, 8)) ?>"><?= esc(preg_replace('/\s*\(.*$/u', '', $nd)) ?></option><?php endforeach ?>
             </select>
+            <!-- อาชีพ 2 ระดับ: ประเภทอาชีพ → อาชีพ (รวมอาชีพรอง) -->
+            <select x-model="f.occ_cat" @change="f.occ_name = ''" class="input" aria-label="ประเภทอาชีพ">
+                <option value="">ทุกประเภทอาชีพ</option>
+                <?php foreach (array_keys(\App\Libraries\Occupations::CATALOG) as $oc): ?><option value="<?= esc($oc) ?>"><?= esc($oc) ?></option><?php endforeach ?>
+            </select>
+            <select x-model="f.occ_name" class="input" aria-label="อาชีพ" :disabled="!f.occ_cat">
+                <option value="">ทุกอาชีพในประเภทนี้</option>
+                <template x-for="n in occNames" :key="n"><option :value="n" x-text="n" :selected="n === f.occ_name"></option></template>
+            </select>
         </div>
         <div class="flex flex-wrap items-center gap-2 mt-3 text-xs">
             <span class="muted">เรียงตาม:</span>
@@ -84,11 +134,11 @@
     <!-- desktop / tablet table -->
     <div x-show="!loading" x-cloak class="hidden md:block card mt-4 overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="table">
+            <table class="table" data-tbl="residents">
                 <thead><tr>
-                    <th>รหัส</th><th>ชื่อ-นามสกุล</th><th>หมู่ / กลุ่มบ้าน</th><th class="hidden xl:table-cell">อายุ</th>
-                    <th class="hidden lg:table-cell">สัญชาติ</th><th class="hidden 2xl:table-cell">อาชีพ</th><th class="text-right hidden xl:table-cell">รายได้/ด.</th>
-                    <th>คะแนนเปราะบาง</th><th>สถานะ</th>
+                    <th>รหัส</th><th>ชื่อ-นามสกุล</th><th<?= col_attr('residents.col_area', 'ตารางรายชื่อ › หมู่ / กลุ่มบ้าน') ?>>หมู่ / กลุ่มบ้าน</th><th class="hidden xl:table-cell"<?= col_attr('residents.col_age', 'ตารางรายชื่อ › อายุ · เพศ') ?>>อายุ</th>
+                    <th class="hidden lg:table-cell"<?= col_attr('residents.col_nat', 'ตารางรายชื่อ › สัญชาติ') ?>>สัญชาติ</th><th class="hidden 2xl:table-cell"<?= col_attr('residents.col_occ', 'ตารางรายชื่อ › อาชีพ') ?>>อาชีพ</th><th class="text-right hidden xl:table-cell"<?= col_attr('residents.col_income', 'ตารางรายชื่อ › รายได้/เดือน') ?>>รายได้/ด.</th>
+                    <th<?= col_attr('residents.col_score', 'ตารางรายชื่อ › คะแนนเปราะบาง') ?>>คะแนนเปราะบาง</th><th<?= col_attr('residents.col_status', 'ตารางรายชื่อ › สถานะการตรวจสอบ') ?>>สถานะ</th>
                 </tr></thead>
                 <tbody>
                 <template x-for="r in page" :key="r.code">
@@ -98,7 +148,7 @@
                         <td><span x-text="'ม.' + r.moo"></span> <span class="muted" x-text="r.subvillage"></span></td>
                         <td class="hidden xl:table-cell num" x-text="r.age + ' · ' + r.gender"></td>
                         <td class="hidden lg:table-cell text-xs" x-text="r.nationality"></td>
-                        <td class="hidden 2xl:table-cell text-xs max-w-[220px] truncate" x-text="r.occupation"></td>
+                        <td class="hidden 2xl:table-cell text-xs max-w-[220px]"><div class="truncate font-medium" x-text="occMain(r)"></div><div class="truncate muted text-[11px]" x-show="r.occs && r.occs.length > 1" x-text="'+ ' + r.occs.slice(1).map((o) => o.n).join(', ')"></div></td>
                         <td class="hidden xl:table-cell text-right num" x-text="nf(r.income)"></td>
                         <td>
                             <div class="flex items-center gap-2 min-w-[150px]">
@@ -122,7 +172,7 @@
                 <span class="grid place-items-center w-12 h-12 rounded-lg text-white font-semibold num shrink-0" :style="'background:' + color(r.tier)" x-text="r.score"></span>
                 <span class="min-w-0 flex-1">
                     <span class="flex items-center gap-2"><span class="font-medium truncate" x-text="r.name"></span></span>
-                    <span class="block text-xs muted truncate" x-text="r.code + ' · ม.' + r.moo + ' ' + r.subvillage + ' · ' + r.age + ' ปี'"></span>
+                    <span class="block text-xs muted truncate" x-text="[r.code, r.moo != null ? 'ม.' + r.moo + ' ' + r.subvillage : '', r.age != null ? r.age + ' ปี' : ''].filter(Boolean).join(' · ')"></span>
                     <span class="mt-1 flex gap-1.5"><span class="badge" :class="'badge-' + r.tier"><span class="dot"></span><span x-text="tierLabel(r.tier)"></span></span><span class="badge" :class="'badge-' + r.status" x-text="statusLabel(r.status)"></span></span>
                 </span>
                 <span class="muted"><?= icon('arrow-right', 'w-4 h-4') ?></span>
@@ -168,7 +218,7 @@
                                 <div class="mt-2 flex flex-wrap gap-1.5">
                                     <span class="badge bg-white/15 text-white"><span class="dot" :style="'background:' + color(sel.tier)"></span><span x-text="tierLabel(sel.tier)"></span></span>
                                     <span class="badge bg-white/15 text-white" x-text="statusLabel(sel.status)"></span>
-                                    <span class="badge bg-white/15 text-white" x-text="sel.age + ' ปี · ' + sel.gender"></span>
+                                    <span class="badge bg-white/15 text-white" x-show="sel.age != null || sel.gender" x-text="[sel.age != null ? sel.age + ' ปี' : '', sel.gender].filter(Boolean).join(' · ')"></span>
                                 </div>
                             </div>
                             <button @click="close()" class="grid place-items-center w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 shrink-0" aria-label="ปิด"><?= icon('x', 'w-4 h-4') ?></button>
@@ -187,11 +237,11 @@
 
                     <!-- body -->
                     <div class="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-5">
-                        <div x-show="!detail" class="space-y-2"><div class="skeleton h-20"></div><div class="skeleton h-40"></div></div>
+                        <div x-show="!detail" class="space-y-2" role="status"><div class="flex items-center gap-2 text-sm muted py-1"><span class="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin"></span>กำลังโหลดข้อมูลรายบุคคล…</div><div class="skeleton h-20"></div><div class="skeleton h-40"></div></div>
                         <template x-if="detail">
                             <div class="space-y-5">
                                 <!-- score breakdown -->
-                                <section>
+                                <section<?= hide_attr('residents.p_score', 'โปรไฟล์ › องค์ประกอบคะแนนความเปราะบาง') ?>>
                                     <h4 class="text-sm font-semibold mb-2 flex items-center gap-2"><?= icon('target', 'w-4 h-4 text-red-500') ?>องค์ประกอบคะแนนความเปราะบาง</h4>
                                     <div class="space-y-1.5">
                                         <template x-for="b in detail.breakdown" :key="b.label">
@@ -205,13 +255,13 @@
                                     </div>
                                 </section>
                                 <!-- action: need -->
-                                <section class="rounded-lg p-4 surface-2 border hairline">
+                                <section class="rounded-lg p-4 surface-2 border hairline"<?= hide_attr('residents.p_need', 'โปรไฟล์ › ความต้องการเร่งด่วน → หน่วยงาน') ?>>
                                     <div class="text-[11px] muted">ความต้องการเร่งด่วนหลัก → หน่วยงานเจ้าภาพ</div>
                                     <div class="font-semibold mt-0.5" x-text="sel.need"></div>
                                     <div class="text-sm text-sbpac-600 dark:text-sbpac-400 mt-1 flex items-center gap-1.5"><?= icon('flag', 'w-3.5 h-3.5') ?><span x-text="sel.agency"></span></div>
                                 </section>
                                 <!-- household -->
-                                <section x-show="detail.household" class="rounded-lg border hairline overflow-hidden">
+                                <section x-show="detail.household" class="rounded-lg border hairline overflow-hidden"<?= hide_attr('residents.p_household', 'โปรไฟล์ › สมาชิกในครอบครัว') ?>>
                                     <div class="flex items-center gap-2 px-4 py-3 surface-2">
                                         <?= icon('home', 'w-4 h-4 text-sbpac-600') ?>
                                         <h4 class="text-sm font-semibold flex-1">ครอบครัวนี้มี <span class="text-sbpac-600" x-text="detail.household?.members.length"></span> คน <span class="muted font-normal text-xs" x-text="'· ' + (detail.household?.house_code || '') + ' · บ้านเลขที่ ' + (detail.household?.house_no || '')"></span></h4>
@@ -228,7 +278,7 @@
                                     </ul>
                                 </section>
                                 <!-- score history + consent -->
-                                <section class="grid sm:grid-cols-2 gap-3">
+                                <section class="grid sm:grid-cols-2 gap-3"<?= hide_attr('residents.p_history', 'โปรไฟล์ › ประวัติคะแนนและความยินยอม PDPA') ?>>
                                     <div class="rounded-lg border hairline p-4">
                                         <div class="text-[11px] muted">ประวัติคะแนนเปราะบาง (<span x-text="(detail.history || []).length"></span> ครั้ง)</div>
                                         <svg x-show="(detail.history || []).length > 1" viewBox="0 0 200 56" class="w-full h-14 mt-2" role="img" aria-label="กราฟคะแนนตามเวลา" x-html="sparkSvg(detail.history || [])"></svg>
@@ -251,7 +301,7 @@
                                     </div>
                                 </section>
                                 <!-- change log -->
-                                <section x-show="detail.changes && detail.changes.length" class="rounded-lg border hairline overflow-hidden">
+                                <section x-show="detail.changes && detail.changes.length" class="rounded-lg border hairline overflow-hidden"<?= hide_attr('residents.p_changes', 'โปรไฟล์ › ประวัติการแก้ไขรายช่อง') ?>>
                                     <details>
                                         <summary class="px-4 py-3 surface-2 text-sm font-semibold cursor-pointer flex items-center gap-2"><?= icon('clock', 'w-4 h-4 text-sbpac-500') ?>ประวัติการแก้ไขข้อมูล <span class="muted font-normal text-xs" x-text="'(' + (detail.changes || []).length + ' รายการล่าสุด)'"></span></summary>
                                         <ul class="divide-y hairline text-xs">
@@ -262,7 +312,7 @@
                                     </details>
                                 </section>
                                 <!-- civil registry -->
-                                <section x-show="detail.registry && detail.registry.mode !== 'off'" class="rounded-lg border hairline p-4 flex flex-wrap items-center gap-3">
+                                <section x-show="detail.registry && detail.registry.mode !== 'off'" class="rounded-lg border hairline p-4 flex flex-wrap items-center gap-3"<?= hide_attr('residents.p_registry', 'โปรไฟล์ › ตรวจสอบทะเบียนราษฎร') ?>>
                                     <?= icon('link', 'w-5 h-5 text-royal-500') ?>
                                     <div class="flex-1 min-w-0">
                                         <div class="text-[11px] muted">ทะเบียนราษฎรส่วนกลาง <span x-show="detail.registry?.mode === 'sandbox'" class="badge badge-yellow ml-1">โหมดจำลอง</span></div>
@@ -274,7 +324,7 @@
                                     <?php endif ?>
                                 </section>
                                 <!-- assistance log -->
-                                <section class="rounded-lg border hairline overflow-hidden">
+                                <section class="rounded-lg border hairline overflow-hidden"<?= hide_attr('residents.p_assist', 'โปรไฟล์ › การติดตามช่วยเหลือ') ?>>
                                     <div class="flex items-center gap-2 px-4 py-3 surface-2">
                                         <?= icon('heart', 'w-4 h-4 text-forest-600') ?>
                                         <h4 class="text-sm font-semibold flex-1">การติดตามช่วยเหลือ <span class="muted font-normal" x-text="assist.items ? '(' + assist.items.length + ')' : ''"></span></h4>
@@ -347,7 +397,7 @@ function residents() {
         all: [], loading: true, p: 1, per: 30, sort: 'score', sel: null, detail: null, cid: null, busy: false, reg: { busy: false, msg: '' },
         highlight: qs.get('highlight'),
         f: { q: qs.get('q') || qs.get('highlight') || '', moo: qs.get('moo') || '', subvillage: qs.get('subvillage') || '', tier: qs.get('tier') || '', status: qs.get('status') || '', nationality: qs.get('nationality') || '', need: qs.get('need') || '',
-            gender: qs.get('gender') || '', age: qs.get('age') || '', legal: qs.get('legal') || '', occupation: qs.get('occupation') || '', lack: qs.get('lack') || '', vgroup: qs.get('vgroup') || '', consent: qs.get('consent') || '', codes: <?= json_encode($codes !== null ? true : '') ?> },
+            gender: qs.get('gender') || '', age: qs.get('age') || '', legal: qs.get('legal') || '', occupation: qs.get('occupation') || '', occ_cat: qs.get('occ_cat') || '', occ_name: qs.get('occ_name') || '', lack: qs.get('lack') || '', vgroup: qs.get('vgroup') || '', consent: qs.get('consent') || '', codes: <?= json_encode($codes !== null ? true : '') ?> },
         codeSet: new Set(<?= json_encode($codes ?? [], JSON_UNESCAPED_UNICODE) ?>), codesLabel: <?= json_encode($codesLabel ?? '', JSON_UNESCAPED_UNICODE) ?>,
         LACK: { power: 'ไม่มีไฟฟ้า', water: 'ใช้น้ำลำห้วย', road: 'ทางเดินเท้าเท่านั้น', health: 'ไม่มีสิทธิรักษา', income: 'รายได้ต่ำกว่าเกณฑ์', signal: 'ไม่มีสัญญาณ' },
         CONSENT: { given: 'ยินยอมแล้ว', pending: 'ยังไม่บันทึกความยินยอม', refused: 'ปฏิเสธ', withdrawn: 'ถอนความยินยอม' },
@@ -358,30 +408,19 @@ function residents() {
             { key: 'yellow', label: 'เฝ้าระวัง (เหลือง)', color: COLORS.yellow },
             { key: 'green', label: 'ปกติ (เขียว)', color: COLORS.green },
         ],
-        labels: {
-            house_no: 'บ้านเลขที่', prefix: 'คำนำหน้า', first_name: 'ชื่อ', last_name: 'นามสกุล', birth_year_be: 'ปีเกิด (พ.ศ.)', ethnicity: 'ชาติพันธุ์',
-            nationality: 'สัญชาติ', legal_card_type: 'เอกสารทะเบียนราษฎร', education_level: 'ระดับการศึกษา', thai_literacy: 'การใช้ภาษาไทย', school_status: 'สถานะการเรียน', grade_level: 'ชั้นที่เรียน', school_name: 'สถานศึกษา', travel_mode: 'การเดินทางไปเรียน', travel_minutes: 'เวลาเดินทาง (นาที)', dropout_reason: 'สาเหตุที่ไม่ได้เรียน', edu_support: 'การสนับสนุนการศึกษา',
-            occupation: 'อาชีพหลัก', monthly_income_thb: 'รายได้ต่อเดือน', jpt_income_pass: 'เกณฑ์รายได้ จปฐ.', household_size: 'สมาชิกครัวเรือน',
-            health_right: 'สิทธิการรักษาพยาบาล', chronic_disease: 'โรคประจำตัว', vulnerability_group: 'กลุ่มเปราะบาง',
-            electricity_source: 'แหล่งไฟฟ้า', water_source: 'แหล่งน้ำ', road_access: 'การสัญจร', telecom_signal: 'สัญญาณสื่อสาร',
-            foundation_project: 'โครงการมูลนิธิฯ ที่เข้าร่วม', alert_tier: 'ระดับแจ้งเตือน', workflow_status: 'สถานะการตรวจสอบ',
-            latitude: 'ละติจูด', longitude: 'ลองจิจูด', created_at: 'บันทึกเมื่อ', updated_at: 'แก้ไขล่าสุด', gender: 'เพศ', age: 'อายุ',
-        },
-        groups: [
-            { t: 'ข้อมูลบุคคลและสถานะทางทะเบียน', k: ['prefix', 'first_name', 'last_name', 'gender', 'age', 'birth_year_be', 'nationality', 'legal_card_type', 'ethnicity', 'house_no'] },
-            { t: 'การศึกษา', k: ['school_status', 'grade_level', 'school_name', 'travel_mode', 'travel_minutes', 'dropout_reason', 'edu_support', 'education_level', 'thai_literacy'] },
-            { t: 'อาชีพและเศรษฐกิจครัวเรือน', k: ['occupation', 'monthly_income_thb', 'jpt_income_pass', 'household_size'] },
-            { t: 'สุขภาพและกลุ่มเปราะบาง', k: ['health_right', 'chronic_disease', 'vulnerability_group', 'alert_tier'] },
-            { t: 'โครงสร้างพื้นฐานและการบูรณาการ', k: ['electricity_source', 'water_source', 'road_access', 'telecom_signal', 'foundation_project', 'workflow_status'] },
-            { t: 'พิกัดและประวัติข้อมูล', k: ['latitude', 'longitude', 'created_at', 'updated_at'] },
-        ],
+        labels: <?= json_encode(\App\Libraries\DisplayPrefs::PROFILE_LABELS, JSON_UNESCAPED_UNICODE) ?>,
+        // ช่องที่ผู้ดูแลซ่อน (ตั้งค่า → การแสดงผล) ถูกตัดออกตั้งแต่ฝั่งเซิร์ฟเวอร์
+        groups: <?= json_encode(\App\Libraries\DisplayPrefs::profileGroups(), JSON_UNESCAPED_UNICODE) ?>,
 
         async init() {
+            // หน้าโหลด ระหว่างดึงรายชื่อประชากรทั้งหมด (แสดงเมื่อช้ากว่า ~0.45 วินาที)
+            window.PageLoader && PageLoader.show('กำลังโหลดข้อมูลประชากร');
             try {
                 const res = await App.api('api/v1/residents');
                 this.all = res.data;
             } catch (e) { App.toast(e.message, 'error'); }
             this.loading = false;
+            window.PageLoader && PageLoader.hide();
             this.$watch('f', () => (this.p = 1), { deep: true });
             if (this.highlight) {
                 const r = this.all.find((x) => x.code === this.highlight);
@@ -401,6 +440,24 @@ function residents() {
             const s = { score: (a, b) => b.score - a.score, code: (a, b) => a.code.localeCompare(b.code), income: (a, b) => a.income - b.income, age: (a, b) => b.age - a.age }[this.sort];
             return out.sort(s);
         },
+        // ตัวเลขสรุปตามเงื่อนไขที่เลือก (ช่วงอายุปรับได้ที่ AGE_BANDS)
+        get stats() {
+            const rows = this.filtered, f = this.f, AGE_BANDS = [['0-2', '0–2 ปี'], ['3-5', '3–5 ปี'], ['6-11', '6–11 ปี'], ['12-14', '12–14 ปี'], ['15-17', '15–17 ปี'], ['18-24', '18–24 ปี'], ['25-59', '25–59 ปี'], ['60-', '60 ปีขึ้นไป']];
+            const areas = {};
+            rows.forEach((r) => {
+                const key = f.moo ? r.subvillage_id : r.moo, label = f.moo ? r.subvillage : 'หมู่ที่ ' + r.moo;
+                if (key == null) return;
+                (areas[key] ??= { key, label, n: 0 }).n++;
+            });
+            return {
+                scope: f.subvillage ? 'กลุ่มบ้านที่เลือก' : (f.moo ? 'หมู่ที่ ' + f.moo + ' ทั้งหมด' : 'ทุกหมู่บ้าน'),
+                total: rows.length,
+                areas: Object.values(areas).sort((a, b) => String(a.key).localeCompare(String(b.key), undefined, { numeric: true })),
+                thai: rows.filter((r) => r.nationality === 'ไทย').length, non: rows.filter((r) => r.nationality && r.nationality !== 'ไทย').length,
+                male: rows.filter((r) => r.gender === 'ชาย').length, female: rows.filter((r) => r.gender === 'หญิง').length,
+                ages: AGE_BANDS.map(([band, label]) => ({ band, label, n: rows.filter((r) => r.age != null && this.ageIn(r.age, band)).length })),
+            };
+        },
         get pages() { return Math.max(1, Math.ceil(this.filtered.length / this.per)); },
         get page() { return this.filtered.slice((this.p - 1) * this.per, this.p * this.per); },
         count(t) {
@@ -412,9 +469,20 @@ function residents() {
             const f = this.f;
             return (!f.gender || r.gender === f.gender) && (!f.age || this.ageIn(r.age, f.age)) &&
                 (!f.legal || (r.legal || '').startsWith(f.legal)) && (!f.occupation || (r.occupation || '').startsWith(f.occupation)) &&
+                (!f.occ_cat || (r.occs || []).some((o) => o.c === f.occ_cat)) && (!f.occ_name || (r.occs || []).some((o) => o.n === f.occ_name)) &&
                 (!f.lack || (r.lack || '').split(',').includes(f.lack)) && (!f.vgroup || r.vgroup === f.vgroup) &&
                 (!f.consent || r.consent === f.consent) && (!f.codes || this.codeSet.has(r.code));
         },
+        // อาชีพในประเภทที่เลือก: รายการมาตรฐาน + อาชีพที่ระบุเอง (อื่น ๆ) ที่พบในข้อมูล
+        OCC_TREE: <?= json_encode(\App\Libraries\Occupations::tree(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>,
+        get occNames() {
+            const c = this.f.occ_cat;
+            if (!c) return [];
+            const base = this.OCC_TREE[c] || [], extra = new Set();
+            this.all.forEach((r) => (r.occs || []).forEach((o) => { if (o.c === c && !base.includes(o.n)) extra.add(o.n); }));
+            return base.concat([...extra].sort());
+        },
+        occMain(r) { return r.occs && r.occs.length ? r.occs[0].n : (r.occupation || '—'); },
         drillChips() {
             const f = this.f, out = [];
             const strip = (s) => String(s).replace(/\s*\(.*$/, '');

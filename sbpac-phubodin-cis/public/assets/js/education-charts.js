@@ -116,10 +116,17 @@
       return {
         type: "bar",
         data: { labels: keys, datasets: [{ label: "ครัวเรือน", data: keys.map((k) => d.hh_highest[k]), backgroundColor: keys.map((_, i) => (i < 3 ? c.s2 : c.s1)), maxBarThickness: 46 }] },
-        options: {
-          plugins: { legend: { display: false }, tooltip: { callbacks: { label: (i) => nf(i.raw) + " ครัวเรือน (" + nf(i.raw / total * 100, 0) + "%)" } } },
-          scales: { x: noGrid(c, { ticks: { color: c.text2, font: { size: 11 }, maxRotation: 0, autoSkip: false, callback(v) { return this.getLabelForValue(v).split("/"); } } }), y: axis(c, { beginAtZero: true, ticks: { color: c.text2, precision: 0 } }) },
-        },
+        options: (() => {
+          // มือถือ: ป้ายระดับการศึกษายาว เรียงใต้แท่งแล้วทับกัน → ใช้แท่งแนวนอน ป้ายอยู่ด้านซ้าย
+          const narrow = window.innerWidth < 640;
+          const cat = noGrid(c, { ticks: { color: narrow ? c.text : c.text2, font: { size: 11 }, maxRotation: 0, autoSkip: false, callback(v) { return this.getLabelForValue(v).split("/"); } } });
+          const val = axis(c, { beginAtZero: true, ticks: { color: c.text2, precision: 0 } });
+          return {
+            indexAxis: narrow ? "y" : "x",
+            plugins: { legend: { display: false }, tooltip: { callbacks: { label: (i) => nf(i.raw) + " ครัวเรือน (" + nf(i.raw / total * 100, 0) + "%)" } } },
+            scales: narrow ? { y: cat, x: val } : { x: cat, y: val },
+          };
+        })(),
       };
     },
   });

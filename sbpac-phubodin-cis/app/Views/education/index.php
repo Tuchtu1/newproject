@@ -46,11 +46,11 @@ $stCol = ['กำลังเรียน' => 'var(--s3)', 'ออกกลา�
             <div class="text-sm text-royal-300">การเข้าถึงการศึกษาของเด็ก เยาวชน และผู้ใหญ่</div>
             <h2 class="text-2xl sm:text-3xl font-semibold mt-1 leading-snug">การศึกษาในพื้นที่</h2>
             <p class="text-slate-300 mt-2 font-body">เด็กทุกคนได้เรียนหรือไม่ เรียนที่ไหน เดินทางไกลแค่ไหน ใครหลุดจากระบบและเพราะอะไร — ดูได้ทั้งรายหมู่บ้าน รายครอบครัว และรายบุคคล</p>
-            <div class="mt-5 flex items-end gap-4">
+            <div<?= hide_attr('education.hero_rate', 'ส่วนหัว › อัตราเด็ก 6–14 ปี อยู่ในระบบ (ตัวเลขใหญ่)') ?> class="mt-5 flex items-end gap-4">
                 <div><div class="text-5xl font-semibold num" style="color:var(--brand)"><span data-count="<?= $k['r_6_14'] ?>" data-dec="1">0</span>%</div><div class="text-xs text-slate-300 mt-1">เด็ก 6–14 ปี อยู่ในระบบการศึกษา (<?= nf($k['n_6_14']) ?> คน)</div></div>
             </div>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div<?= hide_attr('education.hero_kpis', 'ส่วนหัว › ตัวเลขสรุป 6 ช่อง') ?> class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <?php foreach ([
                 [$k['r_15_17'], '%', 'เยาวชน 15–17 ปี ได้เรียนต่อ', $k['r_15_17'] < 80 ? 'var(--crit)' : 'var(--good)', 1],
                 [$k['oos'], 'คน', 'เด็ก 6–17 ปี อยู่นอกระบบ · ' . nf($k['hh_oos']) . ' ครัวเรือน', 'var(--crit)', 0],
@@ -68,8 +68,10 @@ $stCol = ['กำลังเรียน' => 'var(--s3)', 'ออกกลา�
     </div>
 </section>
 
+<?= view('education/_overview', ['ov' => $ov]) ?>
+
 <!-- insights -->
-<section class="mt-5 grid sm:grid-cols-2 xl:grid-cols-5 gap-3">
+<section<?= hide_attr('education.insights', 'การ์ดข้อค้นพบสำคัญ') ?> class="mt-5 grid sm:grid-cols-2 xl:grid-cols-5 gap-3">
     <?php foreach ($e['insights'] as $i => $in): ?>
         <article class="tint-card reveal delay-<?= $i + 1 ?>" style="--k:<?= $toneCol[$in['tone']] ?>">
             <div class="flex items-center gap-2.5"><span class="tint-ico"><?= icon($in['icon'], 'w-4 h-4') ?></span><span class="text-sm font-semibold leading-snug"><?= esc($in['title']) ?></span></div>
@@ -78,11 +80,11 @@ $stCol = ['กำลังเรียน' => 'var(--s3)', 'ออกกลา�
     <?php endforeach ?>
 </section>
 
-<div class="mt-4"><?= view('partials/ai_panel', ['scope' => 'education', 'ai_title' => 'AI สรุปสถานการณ์การศึกษา']) ?></div>
+<div class="mt-4"<?= hide_attr('education.ai', 'แผง AI สรุปสถานการณ์การศึกษา') ?>><?= view('partials/ai_panel', ['scope' => 'education', 'ai_title' => 'AI สรุปสถานการณ์การศึกษา']) ?></div>
 
-<?php $sec = static fn ($n, $t, $s) => '<div class="sec-head reveal"><span class="sec-num">' . $n . '</span><div><h2 class="sec-title">' . $t . '</h2><p class="sec-sub">' . $s . '</p></div><span class="sec-line"></span></div>'; ?>
+<?php $sec = static fn ($n, $t, $s, $attr = '') => '<div class="sec-head reveal"' . $attr . '><span class="sec-num">' . $n . '</span><div><h2 class="sec-title">' . $t . '</h2><p class="sec-sub">' . $s . '</p></div><span class="sec-line"></span></div>'; ?>
 
-<?= $sec(1, 'ใครได้เรียน ใครหลุดจากระบบ', 'สถานะการเรียนรายอายุ และสาเหตุที่เด็กไม่ได้เรียน') ?>
+<?= $sec(1, 'ใครได้เรียน ใครหลุดจากระบบ', 'สถานะการเรียนรายอายุ และสาเหตุที่เด็กไม่ได้เรียน', hide_attr('education.sec1', 'หัวข้อ 1 ใครได้เรียน ใครหลุดจากระบบ')) ?>
 <div class="grid xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-4">
     <?= chart_card('eduAge', 'เด็กแต่ละอายุ ได้เรียนอยู่หรือหลุดจากระบบ?', [
         'icon' => 'users', 'tag' => 'สถานะการเรียนรายอายุ',
@@ -96,7 +98,7 @@ $stCol = ['กำลังเรียน' => 'var(--s3)', 'ออกกลา�
     ]) ?>
 </div>
 
-<?= $sec(2, 'การเข้าถึงโรงเรียน', 'ความแตกต่างระหว่างหมู่บ้าน และระยะทางที่เด็กต้องเดินทาง') ?>
+<?= $sec(2, 'การเข้าถึงโรงเรียน', 'ความแตกต่างระหว่างหมู่บ้าน และระยะทางที่เด็กต้องเดินทาง', hide_attr('education.sec2', 'หัวข้อ 2 การเข้าถึงโรงเรียน')) ?>
 <div class="grid xl:grid-cols-2 gap-4">
     <?= chart_card('eduVillage', 'แต่ละหมู่บ้านเข้าถึงการศึกษาต่างกันอย่างไร?', [
         'icon' => 'village', 'tag' => 'เปรียบเทียบรายหมู่บ้าน',
@@ -110,7 +112,7 @@ $stCol = ['กำลังเรียน' => 'var(--s3)', 'ออกกลา�
     ]) ?>
 </div>
 
-<?= $sec(3, 'ครอบครัวและผู้ใหญ่', 'การอ่านเขียนภาษาไทย และระดับการศึกษาสูงสุดของแต่ละบ้าน') ?>
+<?= $sec(3, 'ครอบครัวและผู้ใหญ่', 'การอ่านเขียนภาษาไทย และระดับการศึกษาสูงสุดของแต่ละบ้าน', hide_attr('education.sec3', 'หัวข้อ 3 ครอบครัวและผู้ใหญ่')) ?>
 <div class="grid xl:grid-cols-2 gap-4">
     <?= chart_card('eduLiteracy', 'ผู้ใหญ่ในพื้นที่อ่านเขียนภาษาไทยได้หรือไม่?', [
         'icon' => 'book', 'tag' => 'การรู้หนังสือ',
@@ -119,13 +121,13 @@ $stCol = ['กำลังเรียน' => 'var(--s3)', 'ออกกลา�
     ]) ?>
     <?= chart_card('eduHighest', 'ในแต่ละครอบครัว มีคนเรียนสูงสุดถึงระดับใด?', [
         'icon' => 'cap', 'tag' => 'ทุนการศึกษาของครอบครัว',
-        'q' => 'จำนวนครัวเรือน แยกตามระดับการศึกษาสูงสุดของสมาชิกในบ้าน', 'key' => $kHH, 'tone' => 'info', 'h' => 'h-60', 'legend' => [['var(--s2)', 'ไม่มีใครเรียนเกินประถม'], ['var(--s1)', 'มีคนเรียน ม.ต้น ขึ้นไป']], 'y' => 'จำนวนครัวเรือน (หลัง)', 'x' => 'การศึกษาสูงสุดของสมาชิกในบ้าน',
+        'q' => 'จำนวนครัวเรือน แยกตามระดับการศึกษาสูงสุดของสมาชิกในบ้าน', 'key' => $kHH, 'tone' => 'info', 'h' => 'h-80 sm:h-60', 'legend' => [['var(--s2)', 'ไม่มีใครเรียนเกินประถม'], ['var(--s1)', 'มีคนเรียน ม.ต้น ขึ้นไป']], 'y' => '<span class="sm:hidden">การศึกษาสูงสุดของสมาชิกในบ้าน</span><span class="hidden sm:inline">จำนวนครัวเรือน (หลัง)</span>', 'x' => '<span class="sm:hidden">จำนวนครัวเรือน (หลัง)</span><span class="hidden sm:inline">การศึกษาสูงสุดของสมาชิกในบ้าน</span>',
         'read' => '<ul><li>แต่ละแท่ง = จำนวนบ้านที่ “คนที่เรียนสูงที่สุดในบ้าน” จบระดับนั้น</li><li><b style="color:var(--s2)">แท่งสีส้ม</b> = บ้านที่ไม่มีใครเรียนเกินชั้นประถม — ทุนการศึกษาจะช่วยเปลี่ยนรุ่นได้มากที่สุด</li><li>ดูรายบ้านได้ที่หน้า “ครัวเรือนและบ้าน”</li></ul>',
     ]) ?>
 </div>
 
 <?= $sec(4, 'ความเหลื่อมล้ำ', 'อัตราการอยู่ในระบบของเด็ก 6–17 ปี เทียบตามเพศและสถานะสัญชาติ') ?>
-<section class="grid md:grid-cols-2 gap-4">
+<section<?= hide_attr('education.gap', 'ช่องว่างการเข้าเรียน ตามเพศ/สัญชาติ') ?> class="grid md:grid-cols-2 gap-4">
     <?php foreach (['gender' => ['ตามเพศ', 'users', '#257de0'], 'nat' => ['ตามสถานะสัญชาติ', 'id', '#6a4ce2']] as $dim => [$lab, $ic, $col]):
         $rates = array_column($e['gap'][$dim] ?? [], 'rate');
         $diff  = $rates ? max($rates) - min($rates) : 0; ?>
@@ -148,7 +150,7 @@ $stCol = ['กำลังเรียน' => 'var(--s3)', 'ออกกลา�
 </section>
 
 <?= $sec(5, 'ติดตามรายบุคคล', 'เด็กและเยาวชนที่ต้องพากลับเข้าสู่ระบบการศึกษา') ?>
-<section class="card overflow-hidden reveal" style="--k:#dc3c3d" x-data="{ q: '', moo: '', show: 20 }">
+<section class="card overflow-hidden reveal" style="--k:#dc3c3d" x-data="{ q: '', moo: '', show: 20 }"<?= hide_attr('education.oos', 'ตารางเด็กและเยาวชนนอกระบบ') ?>>
     <div class="band-head card-pad pb-4 flex flex-wrap items-end justify-between gap-3">
         <div class="flex items-start gap-3">
             <span class="tint-ico !w-11 !h-11"><?= icon('alert', 'w-5 h-5') ?></span>
@@ -169,8 +171,8 @@ $stCol = ['กำลังเรียน' => 'var(--s3)', 'ออกกลา�
         </div>
     </div>
     <div class="overflow-x-auto">
-        <table class="table">
-            <thead><tr><th>บุคคล</th><th>อายุ</th><th>สถานะ</th><th>สาเหตุ</th><th>แนวทางที่แนะนำ → หน่วยงาน</th><th>บ้าน</th></tr></thead>
+        <table class="table" data-tbl="edu-oos">
+            <thead><tr><th>บุคคล</th><th<?= col_attr('education.o_age', 'นอกระบบ › อายุ') ?>>อายุ</th><th<?= col_attr('education.o_status', 'นอกระบบ › สถานะ') ?>>สถานะ</th><th<?= col_attr('education.o_reason', 'นอกระบบ › สาเหตุ') ?>>สาเหตุ</th><th<?= col_attr('education.o_action', 'นอกระบบ › แนวทางที่แนะนำ → หน่วยงาน') ?>>แนวทางที่แนะนำ → หน่วยงาน</th><th<?= col_attr('education.o_house', 'นอกระบบ › บ้าน') ?>>บ้าน</th></tr></thead>
             <tbody>
             <?php foreach ($e['priority'] as $i => $c): [$act, $ag] = Education::ACTIONS[$c['reason']] ?? ['สำรวจสาเหตุเพิ่มเติม และประสานโรงเรียนใกล้บ้าน', 'โรงเรียน']; ?>
                 <tr class="stripe-<?= $c['tier'] ?>" x-show="(moo === '' || moo == '<?= $c['moo'] ?>') && (q === '' || <?= esc(json_encode(mb_strtolower($c['code'] . ' ' . $c['name'] . ' ' . $c['house']), JSON_UNESCAPED_UNICODE), 'attr') ?>.includes(q.toLowerCase())) && (q !== '' || moo !== '' || <?= $i ?> < show)">
@@ -199,7 +201,7 @@ $stCol = ['กำลังเรียน' => 'var(--s3)', 'ออกกลา�
     'ศูนย์พัฒนาเด็กเล็ก' => ['#f2a600', 'heart'], 'ศศช.' => ['#00b894', 'leaf'], 'โรงเรียนประถมศึกษา' => ['#257de0', 'book'],
     'โรงเรียนขยายโอกาส' => ['#6a4ce2', 'book'], 'โรงเรียนมัธยมศึกษา' => ['#1e3a8a', 'cap'], 'กศน.ตำบล' => ['#ee7fac', 'users'], 'อาชีวศึกษา' => ['#f47230', 'bolt'],
 ]; ?>
-<section id="schools" class="reveal" x-data="schoolForm()">
+<section id="schools" class="reveal" x-data="schoolForm()"<?= hide_attr('education.schools', 'สถานศึกษาในพื้นที่') ?>>
     <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
         <p class="text-xs muted flex items-center gap-1.5"><?= icon('info', 'w-4 h-4') ?>ภาระ = นักเรียนเทียบความจุ · ข้อมูลสถานศึกษาตั้งต้นเป็นตัวอย่าง แก้ไขให้ตรงข้อมูลจริงได้</p>
         <?php if ($canEdit): ?><button @click="edit(null)" class="btn-primary !py-2"><?= icon('plus', 'w-4 h-4') ?>เพิ่มสถานศึกษา</button><?php endif ?>

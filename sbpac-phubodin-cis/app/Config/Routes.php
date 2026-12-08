@@ -15,6 +15,13 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('villages/(:num)', 'VillageController::detail/$1');
 
     $routes->get('residents', 'SampleResidentController::index');
+    // อาชีพ / การเข้าร่วมโครงการ (ปรับแก้ครั้งที่ 1)
+    $routes->get('occupations', 'ParticipationController::occupations');
+    $routes->get('participation', 'ParticipationController::projects');
+    $routes->get('participation/search', 'ParticipationController::search', ['filter' => 'role:super_admin,registrar_analyst,field_officer']);
+    $routes->post('participation/occupations/(:num)', 'ParticipationController::saveOccupations/$1', ['filter' => 'role:super_admin,registrar_analyst,field_officer']);
+    $routes->post('participation/save', 'ParticipationController::save', ['filter' => 'role:super_admin,registrar_analyst,field_officer']);
+    $routes->post('participation/(:num)/delete', 'ParticipationController::delete/$1', ['filter' => 'role:super_admin,registrar_analyst,field_officer']);
     $routes->get('residents/create', 'SampleResidentController::create', ['filter' => 'role:super_admin,field_officer,registrar_analyst']);
     $routes->post('residents/store', 'SampleResidentController::store', ['filter' => 'role:super_admin,field_officer,registrar_analyst']);
     $routes->post('residents/approve/(:num)', 'SampleResidentController::approve/$1', ['filter' => 'role:super_admin,registrar_analyst']);
@@ -62,6 +69,8 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->post('access', 'IntegrationController::saveAccess');
         $routes->get('appearance', 'IntegrationController::appearance');
         $routes->post('appearance', 'IntegrationController::saveAppearance');
+        $routes->get('display', 'IntegrationController::display');
+        $routes->post('display', 'IntegrationController::saveDisplay');
         $routes->get('menu', 'IntegrationController::menu');
         $routes->post('menu', 'IntegrationController::saveMenu');
         $routes->post('menu/reset', 'IntegrationController::resetMenu');
@@ -101,6 +110,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('projects-budget', 'ProjectController::budgetDashboard');
     $routes->get('field-offline', 'FieldOfflineController::index');
     $routes->get('field-offline/bootstrap', 'FieldOfflineController::bootstrap');
+    $routes->get('field-offline/roster', 'FieldOfflineController::roster', ['filter' => 'role:super_admin,field_officer,registrar_analyst']);
     $routes->get('about-foundation', 'ProjectController::about');
     $routes->get('audit-logs', 'AuditLogController::index', ['filter' => 'role:super_admin']);
 

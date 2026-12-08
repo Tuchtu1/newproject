@@ -40,7 +40,7 @@ class SampleResidentController extends BaseController
             'villages'    => $a->villages(),
             'needs'       => array_keys(FormOptions::all()['primary_urgent_need']),
             'nav'         => 'residents',
-            'title'       => 'ทะเบียนกลุ่มตัวอย่าง',
+            'title'       => 'ข้อมูลประชากรรายบุคคล',
         ]);
     }
 
@@ -62,6 +62,7 @@ class SampleResidentController extends BaseController
             return redirect()->back()->withInput()->with('errors', $result['errors'])->with('dups', $result['duplicates'] ?? null)->with('error', isset($result['duplicates']) ? 'พบรายชื่อที่อาจซ้ำ — กรุณาตรวจสอบก่อนบันทึก' : 'กรุณาตรวจสอบข้อมูลที่กรอกอีกครั้ง');
         }
         Pdpa::audit('CREATE_RECORD', $result['code']);
+        $this->saveOccupations((int) $result['id']);
 
         return redirect()->to(site_url('residents') . '?highlight=' . $result['code'])
             ->with('success', sprintf('บันทึก %s สำเร็จ — คะแนนเปราะบาง %d (%s) รอหัวหน้างานอนุมัติ', $result['code'], $result['score'], $result['tier']));
@@ -119,9 +120,22 @@ class SampleResidentController extends BaseController
             return redirect()->back()->withInput()->with('errors', $result['errors'])->with('conflict', $result['conflict'] ?? null)->with('error', isset($result['conflict']) ? 'มีผู้อื่นแก้ไขระเบียนนี้ระหว่างที่ท่านเปิดฟอร์ม — ตรวจสอบก่อนบันทึกทับ' : 'กรุณาตรวจสอบข้อมูลที่กรอกอีกครั้ง');
         }
         Pdpa::audit('UPDATE_RECORD', $code);
+        $this->saveOccupations((int) $result['id']);
 
         return redirect()->to(site_url('residents') . '?q=' . $code)
             ->with('success', sprintf('แก้ไข %s แล้ว — คะแนนใหม่ %d (%s)%s', $code, $result['score'], $result['tier'], $status ? ' · รออนุมัติอีกครั้ง' : ''));
+    }
+
+    /** อาชีพแบบละเอียด (ประเภท → อาชีพ) จากฟอร์ม — occupations_sent แยกฟอร์มที่ไม่มีช่องนี้ */
+    private function saveOccupations(int $id): void
+    {
+        if (! $id || ! $this->request->getPost('occupations_sent')) {
+            return;
+        }
+        $rows = json_decode((string) $this->request->getPost('occ_rows'), true);
+        if (is_array($rows) && $rows) {
+            \App\Libraries\Occupations::sync($id, $rows, (int) $this->request->getPost('occ_main'));
+        }
     }
 
     public function approve(int $id)
@@ -153,6 +167,8 @@ class SampleResidentController extends BaseController
             'water_source' => 'น้ำ', 'road_access' => 'การสัญจร', 'telecom_signal' => 'สัญญาณสื่อสาร', 'foundation_project' => 'โครงการมูลนิธิฯ',
             'primary_urgent_need' => 'ความต้องการเร่งด่วน', 'lead_agency' => 'หน่วยงานเจ้าภาพ', 'workflow_status' => 'สถานะ',
         ];
+        // ตัดคอลัมน์ที่ผู้ดูแลซ่อน (ตั้งค่า → การแสดงผล)
+        $cols = array_diff_key($cols, \App\Libraries\DisplayPrefs::hiddenFields());
         $fh = fopen('php://temp', 'w+');
         fwrite($fh, "\xEF\xBB\xBF");
         fputcsv($fh, array_values($cols));

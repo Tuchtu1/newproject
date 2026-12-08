@@ -1,14 +1,18 @@
 /* Offline-First field survey — IndexedDB queue + client-side vulnerability scorer (Blueprint §3.1, §7.1) */
 const DB_NAME = "sbpac_offline_cis";
 const STORE_NAME = "pending_surveys";
+const ROSTER_STORE = "roster"; // รายชื่อประชากรสำหรับค้นหาตอนไม่มีสัญญาณ
 
 function openOfflineDB() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(DB_NAME, 2);
     req.onupgradeneeded = (e) => {
       const db = e.target.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         db.createObjectStore(STORE_NAME, { keyPath: "local_uuid" });
+      }
+      if (!db.objectStoreNames.contains(ROSTER_STORE)) {
+        db.createObjectStore(ROSTER_STORE, { keyPath: "k" });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -52,6 +56,29 @@ async function deleteOffline(ids) {
     ids.forEach((id) => tx.objectStore(STORE_NAME).delete(id));
     tx.oncomplete = res;
   });
+}
+/* รายชื่อประชากร (ดาวน์โหลดตอนมีสัญญาณ เก็บในเครื่องไว้ค้นหาตอนออฟไลน์) */
+async function loadRoster() {
+  const db = await openOfflineDB();
+  return new Promise((res) => {
+    const r = db.transaction(ROSTER_STORE, "readonly").objectStore(ROSTER_STORE).get("all");
+    r.onsuccess = () => res(r.result || null);
+    r.onerror = () => res(null);
+  });
+}
+
+async function fetchRoster() {
+  const r = await fetch(App.url("field-offline/roster"), { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest", Accept: "application/json" } });
+  if (!r.ok) throw new Error("ดาวน์โหลดรายชื่อไม่สำเร็จ");
+  const data = await r.json();
+  const db = await openOfflineDB();
+  await new Promise((res, rej) => {
+    const tx = db.transaction(ROSTER_STORE, "readwrite");
+    tx.objectStore(ROSTER_STORE).put({ k: "all", at: data.at, rows: data.rows });
+    tx.oncomplete = res;
+    tx.onerror = () => rej(tx.error);
+  });
+  return { at: data.at, rows: data.rows };
 }
 
 /* sync — refresh CSRF first (page may have been opened days ago), only remove records the server accepted */

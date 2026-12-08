@@ -1,10 +1,10 @@
 <?php
 /* แผงปรับแต่งหน้าตา — ค่าเก็บในเบราว์เซอร์ของเครื่องนี้ (localStorage 'ui') */
-$accents = [
-    ['navy', 'กรมท่า', '#1f3c88'], ['ocean', 'น้ำเงินฟ้า', '#0b5cad'], ['teal', 'เขียวหัวเป็ด', '#0e6b74'],
-    ['forest', 'เขียวป่า', '#1f6a3b'], ['plum', 'ม่วง', '#5a3b8f'], ['maroon', 'เลือดหมู', '#8c2635'],
-    ['ochre', 'ทองหม่น', '#87590a'], ['graphite', 'เทาถ่าน', '#343a44'],
-];
+$accents = [];
+foreach (\App\Libraries\UiTheme::ACCENT_LIST as $k => [$l, $hex]) {
+    $accents[] = [$k, $l, $hex];
+}
+$orgColors = \App\Libraries\UiTheme::colors();
 $tones = [
     ['warm', 'อุ่น (กระดาษ)', '#f3f3ef', '#ffffff', '#e2e1da'],
     ['cool', 'เย็น (เทาฟ้า)', '#f2f4f7', '#ffffff', '#e0e4ea'],
@@ -72,6 +72,17 @@ $check = icon('check', 'w-4 h-4');
                             <span>เลือกเอง</span>
                         </label>
                     </div>
+                    <?php if ($orgColors): ?>
+                        <div class="tp-label mt-4">สีของหน่วยงาน <small>ผู้ดูแลระบบเพิ่มไว้</small></div>
+                        <div class="grid grid-cols-5 gap-x-2 gap-y-3">
+                            <?php foreach ($orgColors as $oc): $c = esc($oc['c'], 'attr'); ?>
+                                <button type="button" class="flex flex-col items-center gap-1.5 text-[11px] muted" @click="pickCustom('<?= $c ?>')" title="<?= esc($oc['n'], 'attr') ?>">
+                                    <span class="tp-swatch" style="background:<?= $c ?>" :aria-pressed="ui.accent === 'custom' && ui.custom === '<?= $c ?>'"><span x-show="ui.accent === 'custom' && ui.custom === '<?= $c ?>'"><?= $check ?></span></span>
+                                    <span class="truncate max-w-full"><?= esc($oc['n']) ?></span>
+                                </button>
+                            <?php endforeach ?>
+                        </div>
+                    <?php endif ?>
                 </section>
 
                 <!-- โทนพื้นหลัง -->

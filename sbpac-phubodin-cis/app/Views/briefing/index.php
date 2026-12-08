@@ -38,6 +38,11 @@ $recs = [
         .slide.on .st:nth-child(4) { transition-delay: .36s } .slide.on .st:nth-child(5) { transition-delay: .48s } .slide.on .st:nth-child(6) { transition-delay: .6s }
         .eyebrow { font-size: 14px; font-weight: 500; color: #d8b65a; }
         .big { font-size: clamp(56px, 11vw, 168px); line-height: .95; font-weight: 600; }
+        /* ตัวเลขในกรอบ: ขนาดตามความกว้างกรอบ (ไม่ใช่ความกว้างจอ) — 5 อักขระ เช่น “2,287” กว้าง ≈ 3 เท่าของขนาดฟอนต์ */
+        .big-box { container-type: inline-size; }
+        .big-box .big { font-size: clamp(44px, 30cqi, 168px); white-space: nowrap; }
+        /* ตัวชี้วัด: ทุกตัวอยู่แถวเดียวบนจอกว้าง (จำนวนจาก --n) ไม่ให้ตัวที่เกินตกไปแถวใหม่จนสไลด์ล้นจอ */
+        @media (min-width: 1024px) { .kpi-grid { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } }
         .grow { transition: width 1.6s cubic-bezier(.2,.7,.2,1) .4s; }
     </style>
 </head>
@@ -101,7 +106,7 @@ $recs = [
             <h2 class="st text-3xl sm:text-5xl font-semibold mt-3">ทุก 100 คน มี <span class="text-red-400"><?= round($t['red'] / $n * 100) ?></span> คนอยู่ในภาวะวิกฤต</h2>
             <div class="st grid md:grid-cols-3 gap-4 mt-10">
                 <?php foreach ([['red', 'วิกฤต / เร่งด่วนพิเศษ', '#dc3c3d'], ['yellow', 'เฝ้าระวัง / เร่งส่งเสริม', '#fbb315'], ['green', 'ปกติ / พึ่งพาตนเองได้', '#0aac23']] as [$k, $l, $c]): ?>
-                    <div class="rounded-xl p-6 border" style="background:<?= $c ?>14;border-color:<?= $c ?>55">
+                    <div class="big-box rounded-xl p-6 border min-w-0" style="background:<?= $c ?>14;border-color:<?= $c ?>55">
                         <div class="flex items-center gap-2 text-slate-200"><span class="w-3 h-3 rounded-full <?= $k === 'red' ? '' : '' ?>" style="background:<?= $c ?>"></span><?= $l ?></div>
                         <div class="big num mt-3" style="color:<?= $c ?>" data-count="<?= $t[$k] ?>">0</div>
                         <div class="text-slate-300 mt-1"><?= $pct($t[$k], 2) ?>% ของกลุ่มตัวอย่าง</div>
@@ -187,7 +192,7 @@ $recs = [
         <div class="w-full max-w-6xl">
             <div class="st eyebrow">06 · ตัวชี้วัดยุทธศาสตร์</div>
             <h2 class="st text-3xl sm:text-5xl font-semibold mt-3">ความก้าวหน้าสู่เป้าหมาย ศอ.บต.</h2>
-            <div class="st mt-10 grid md:grid-cols-5 gap-4">
+            <div class="st mt-10 grid sm:grid-cols-3 kpi-grid gap-4" style="--n:<?= max(1, count($s['kpis'])) ?>">
                 <?php foreach ($s['kpis'] as $k): $r = 44; $c = 2 * M_PI * $r; $v = (float) $k['current_sample_value']; ?>
                     <div class="glass rounded-xl p-5 text-center">
                         <svg viewBox="0 0 110 110" class="w-28 h-28 mx-auto -rotate-90">

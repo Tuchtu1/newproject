@@ -14,6 +14,42 @@
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
   };
   const short = (s) => String(s).replace(/\s*\(.*?\)\s*/g, "").trim();
+  /* ป้ายภาษาไทยยาวบนจอแคบ: ตัดเป็น 2 บรรทัดตามขอบคำ (Intl.Segmenter) แทนการล้นออกนอกกราฟ */
+  const wrap2 = (s, max = 14) => {
+    s = String(s);
+    if (s.length <= max) return s;
+    let words = [s];
+    try { words = Array.from(new Intl.Segmenter("th", { granularity: "word" }).segment(s), (x) => x.segment); } catch (e) { /* ไม่รองรับ: แบ่งกลางคำ */ }
+    if (words.length < 2) return [s.slice(0, Math.ceil(s.length / 2)), s.slice(Math.ceil(s.length / 2))];
+    let a = "", i = 0;
+    while (i < words.length && (a + words[i]).length <= s.length / 2 + 2) a += words[i++];
+    if (!a) a = words[i++];
+    return [a.trim(), words.slice(i).join("").trim()].filter(Boolean);
+  };
+  /* ตัดข้อความไทยตามขอบคำให้ยาวไม่เกิน max ตัวอักษร + "…" */
+  const cutTh = (s, max) => {
+    s = String(s);
+    if (s.length <= max) return s;
+    let words;
+    try { words = Array.from(new Intl.Segmenter("th", { granularity: "word" }).segment(s), (x) => x.segment); } catch (e) { return s.slice(0, max - 1) + "…"; }
+    let a = "";
+    for (const w of words) { if ((a + w).length > max - 1) break; a += w; }
+    return (a || s.slice(0, max - 1)).trim() + "…";
+  };
+  /* ป้ายแกนหมวดหมู่แนวตั้ง (กราฟแท่งแนวนอน) บนจอแคบ: ไม่ให้ยาวจนล้นขอบซ้ายหรือดันพื้นที่กราฟ
+     แถวน้อย → ตัด 2 บรรทัด · แถวมาก → ย่อด้วย "…" (ชื่อเต็มดูได้ในกล่องข้อมูลเมื่อแตะ) */
+  function fitCatLabel(v) {
+    const l = this.getLabelForValue(v);
+    if (this.axis !== "y" || typeof l !== "string" || window.innerWidth >= 640) return l; // เฉพาะมือถือ
+    const max = Math.max(8, Math.floor((this.chart.width * 0.4) / 6.4));
+    if (l.length <= max) return l;
+    const rows = this.getLabels().length;
+    if (rows * 32 < this.chart.height - 40) {
+      const w = wrap2(l, max);
+      return Array.isArray(w) ? w.map((x) => cutTh(x, max)) : w;
+    }
+    return cutTh(l, max);
+  }
 
   const registry = {};
 
@@ -77,6 +113,7 @@
     Chart.defaults.color = c.text2;
     Chart.defaults.borderColor = c.grid;
     Chart.defaults.maintainAspectRatio = false;
+    if (Chart.defaults.scales && Chart.defaults.scales.category) Chart.defaults.scales.category.ticks.callback = fitCatLabel;
     // ระดับอนิเมชันตามที่ผู้ดูแลระบบตั้ง: off = นิ่ง · subtle = ปกติ · lively = ทยอยวาดทีละแท่ง/จุด
     const motion = document.documentElement.dataset.motion || "subtle";
     // ต้อง “เติม” ค่าเข้า Chart.defaults.animation ห้ามแทนทั้งก้อน: Chart.js ใช้รายชื่อคีย์ของออบเจ็กต์นี้ (type, fn, from, to …)
@@ -138,10 +175,14 @@
       ctx.lineTo(x, chartArea.bottom);
       ctx.stroke();
       ctx.setLineDash([]);
+      // ป้ายอยู่เหนือพื้นที่กราฟ (layout.padding.top) จึงไม่ทับแท่ง/จุดข้อมูล · ขยับไม่ให้ล้นขอบบนจอแคบ
       ctx.fillStyle = opts.color;
       ctx.font = "600 11px 'IBM Plex Sans Thai', sans-serif";
+      const w = ctx.measureText(opts.label).width;
+      const lx = Math.max(chartArea.left, Math.min(x - w / 2, chart.width - w - 2));
       ctx.textAlign = "left";
-      ctx.fillText(opts.label, x + 6, chartArea.top + 10);
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(opts.label, lx, chartArea.top - 7);
       ctx.restore();
     },
   };
@@ -161,14 +202,21 @@
       ctx.moveTo(chartArea.left, y);
       ctx.lineTo(chartArea.right, y);
       ctx.stroke();
-      ctx.setLineDash([]);
+      // ป้ายเป็น "คำอธิบายเส้นประ" เหนือพื้นที่กราฟ (ไม่วางบนแท่ง ซึ่งบนมือถือจะทับกัน)
       ctx.font = "600 11px 'IBM Plex Sans Thai', sans-serif";
       const w = ctx.measureText(opts.label).width;
-      ctx.fillStyle = opts.bg || "rgba(255,255,255,.85)";
-      ctx.fillRect(chartArea.right - w - 10, y - 17, w + 8, 15);
+      const ty = chartArea.top - 8;
+      const tx = Math.max(chartArea.left + 22, chartArea.right - w);
+      ctx.beginPath();
+      ctx.setLineDash([4, 3]);
+      ctx.moveTo(tx - 20, ty - 4);
+      ctx.lineTo(tx - 5, ty - 4);
+      ctx.stroke();
+      ctx.setLineDash([]);
       ctx.fillStyle = opts.color;
-      ctx.textAlign = "right";
-      ctx.fillText(opts.label, chartArea.right - 6, y - 5);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(opts.label, tx, ty);
       ctx.restore();
     },
   };
@@ -304,6 +352,7 @@
         type: "bar",
         data: { labels: moos.map((m) => "หมู่ " + m), datasets: [ds("red", "แดง · วิกฤต", c.crit), ds("yellow", "เหลือง · เฝ้าระวัง", c.warn), ds("green", "เขียว · ปกติ", c.good)] },
         options: {
+          layout: { padding: { top: tgt("red") === null ? 0 : 22 } },
           datasets: { bar: { borderWidth: 2, borderColor: c.surface, borderSkipped: false, borderRadius: 4, maxBarThickness: 46 } },
           scales: { x: noGrid(c, { stacked: true }), y: axis(c, { stacked: true, max: 100, ticks: { color: c.text2, callback: (v) => v + "%" } }) },
           plugins: {
@@ -359,7 +408,8 @@
           }]),
         },
         options: {
-          scales: { r: { min: 0, max: 100, angleLines: { color: c.grid }, grid: { color: c.grid }, pointLabels: { color: c.text, font: { size: 11.5 } }, ticks: { display: false, stepSize: 25 } } },
+          scales: { r: { min: 0, max: 100, angleLines: { color: c.grid }, grid: { color: c.grid }, pointLabels: { color: c.text, padding: 6, callback: (l) => (window.innerWidth < 480 ? wrap2(l, 10) : l), font: (x) => ({ size: x.chart.width < 420 ? 10 : 11.5 }) }, ticks: { display: false, stepSize: 25 } } },
+          layout: { padding: { left: 4, right: 4 } },
           plugins: { tooltip: { callbacks: { label: (i) => ` ${i.dataset.label}: ${nf(i.raw, 1)}%` } } },
         },
         $drill: (i, ds) => (ds < Object.keys(d.radar).length ? { moo: Object.keys(d.radar)[ds], lack: ["power", "water", "road", "health", "income"][i] } : null),
@@ -400,6 +450,7 @@
         },
         options: {
           indexAxis: "y",
+          layout: { padding: { top: 20, right: 6 } },
           scales: { x: axis(c, { beginAtZero: true, ticks: { color: c.text2, callback: (v) => nf(v) } }), y: noGrid(c, { type: "category", ticks: { color: c.text, font: { size: 11 } } }) },
           plugins: {
             refLine: { value: 3167, label: "เกณฑ์ จปฐ. 3,167 ฿", color: c.crit },
@@ -429,15 +480,23 @@
         data: {
           datasets: moos.map((m, mi) => ({
             label: "หมู่ " + m,
-            data: needs.map((n, ni) => ({ x: mi, y: ni, r: 5 + ((n.by_moo[m] || 0) / max) * 22, v: n.by_moo[m] || 0, need: n.need, agency: n.agency })),
+            data: needs.map((n, ni) => ({ x: mi, y: ni, v: n.by_moo[m] || 0, need: n.need, agency: n.agency })),
+            // ขนาดวงกลมย่อตามความกว้างพื้นที่กราฟ (มือถือ) ไม่ให้ทับกัน/ล้นขอบ
+            radius: (x) => {
+              // ประมาณพื้นที่วาดจากขนาดแคนวาส (chartArea ยังไม่พร้อมตอนคำนวณขนาดครั้งแรก)
+              const ch = x.chart;
+              const cell = Math.min((ch.width * (ch.width < 420 ? 0.5 : 0.6)) / moos.length, (ch.height - 50) / needs.length);
+              const big = Math.max(8, Math.min(27, cell / 2 - 3));
+              return x.raw ? Math.max(3, big * (5 + (x.raw.v / max) * 22) / 27) : 4;
+            },
             backgroundColor: alpha(colors[mi % 3], 0.75), borderColor: c.surface, borderWidth: 2,
           })),
         },
         options: {
           layout: { padding: { left: 4, right: 18, top: 10 } },
           scales: {
-            x: axis(c, { min: -0.6, max: moos.length - 0.4, ticks: { stepSize: 1, color: c.text, callback: (v) => (Number.isInteger(v) && moos[v] ? "หมู่ " + moos[v] : "") } }),
-            y: axis(c, { min: -0.6, max: needs.length - 0.4, reverse: true, ticks: { stepSize: 1, color: c.text, font: { size: 11 }, callback: (v) => (Number.isInteger(v) && needs[v] ? short(needs[v].need) : "") } }),
+            x: axis(c, { min: -0.6, max: moos.length - 0.4, afterBuildTicks: (sc) => { sc.ticks = moos.map((_, i) => ({ value: i })); }, ticks: { stepSize: 1, autoSkip: false, maxRotation: 0, color: c.text, callback: (v) => (Number.isInteger(v) && moos[v] ? "หมู่ " + moos[v] : "") } }),
+            y: axis(c, { min: -0.6, max: needs.length - 0.4, reverse: true, ticks: { stepSize: 1, color: c.text, font: { size: 11 }, callback: function (v) { return Number.isInteger(v) && needs[v] ? (this.chart.width < 420 ? wrap2(short(needs[v].need)) : short(needs[v].need)) : ""; } } }),
           },
           plugins: { tooltip: { callbacks: { title: (it) => it[0].raw.need, label: (i) => ` ${i.dataset.label}: ${i.raw.v} คน`, footer: (it) => "เจ้าภาพหลัก: " + it[0].raw.agency } } },
         },
@@ -454,6 +513,7 @@
         type: "bar",
         data: { labels: t.map((x) => (x.current ? ["รอบ " + x.code, "(ปัจจุบัน)"] : "รอบ " + x.code)), datasets: [ds("red", "แดง · วิกฤต", c.crit), ds("yellow", "เหลือง · เฝ้าระวัง", c.warn), ds("green", "เขียว · ปกติ", c.good)] },
         options: {
+          layout: { padding: { top: tgt("red") === null ? 0 : 22 } },
           datasets: { bar: { borderWidth: 2, borderColor: c.surface, borderSkipped: false, borderRadius: 4, maxBarThickness: 56 } },
           scales: { x: noGrid(c, { stacked: true }), y: axis(c, { stacked: true, max: 100, ticks: { color: c.text2, callback: (v) => v + "%" } }) },
           plugins: {
@@ -614,10 +674,10 @@
     get: (k) => registry[k],
     /* หน้าอื่นเพิ่มกราฟของตัวเองได้ โดยใช้ธีม/สีชุดเดียวกัน */
     extend(b) { Object.assign(builders, b); },
-    util: { S, alpha, axis, noGrid, nf, short, gapBar, hRef },
+    util: { S, alpha, axis, noGrid, nf, short, gapBar, hRef, wrap2, cutTh, fitCatLabel },
   };
   window.Charts = Charts;
-  document.addEventListener("themechange", () => {
+  const rebuild = () => {
     if (!Charts.data) return;
     const c = S();
     defaults(c);
@@ -626,5 +686,8 @@
       registry[key].destroy();
       registry[key] = make(key, el, Charts.data, c, Charts.opts[key]);
     });
-  });
+  };
+  document.addEventListener("themechange", rebuild);
+  // ฟอนต์ไทยโหลดช้ากว่ากราฟบนมือถือ: วัดขนาดข้อความใหม่เมื่อฟอนต์พร้อม ไม่ให้ป้ายแกนยาวเกินพื้นที่แล้วถูกแท่งกราฟบัง
+  if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(() => { if (Object.keys(registry).length) rebuild(); });
 })();

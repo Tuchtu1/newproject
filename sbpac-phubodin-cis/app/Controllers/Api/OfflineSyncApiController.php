@@ -27,8 +27,38 @@ class OfflineSyncApiController extends BaseController
             $uuid = isset($rec['local_uuid']) ? substr(preg_replace('/[^a-f0-9-]/i', '', (string) $rec['local_uuid']), 0, 40) : null;
             $photo = is_string($rec['photo'] ?? null) ? $rec['photo'] : null;
             unset($rec['photo']);
+            // อาชีพละเอียด (ประเภท → อาชีพ) จากตัวเลือกในโหมดภาคสนาม
+            $occ     = is_array($rec['occ_rows'] ?? null) ? array_slice($rec['occ_rows'], 0, 10) : null;
+            $occMain = (int) ($rec['occ_main'] ?? 0);
+            unset($rec['occ_rows'], $rec['occ_main']);
+            $code = isset($rec['resident_code']) ? preg_replace('/[^A-Z0-9-]/', '', (string) $rec['resident_code']) : '';
+            if ($code !== '') {
+                // ระเบียนเดิมที่ค้นหาแล้วแก้ไขในโหมดภาคสนาม → อัปเดตระเบียนเดิม (ไม่สร้างซ้ำ)
+                $old = \App\Libraries\Analytics::forCurrentUser()->residents()->select('r.*')->where('r.sample_code', $code)->get()->getRowArray();
+                if (! $old || (can('field_officer') && (int) $old['created_by'] !== (int) (session('user')['id'] ?? 0))) {
+                    $failed[] = ['local_uuid' => $uuid, 'errors' => ['_auth' => 'ไม่มีสิทธิ์แก้ไขระเบียน ' . $code]];
+
+                    continue;
+                }
+                $res = ResidentService::update($old, $rec, can('field_officer') ? ResidentService::STATUS_SYNCED : null);
+                if ($res['ok']) {
+                    if ($occ) {
+                        \App\Libraries\Occupations::sync((int) $res['id'], $occ, $occMain);
+                    }
+                    $photoSaved = $photo ? $this->savePhoto((int) $res['id'], $photo) : false;
+                    $ok[] = ['local_uuid' => $uuid, 'code' => $res['code'], 'score' => $res['score'], 'tier' => $res['tier'], 'photo' => $photoSaved, 'updated' => true];
+                    Pdpa::audit('OFFLINE_SYNC_UPDATE', $res['code']);
+                } else {
+                    $failed[] = ['local_uuid' => $uuid, 'errors' => $res['errors']];
+                }
+
+                continue;
+            }
             $res  = ResidentService::create($rec, ResidentService::STATUS_SYNCED, $uuid ?: null);
             if ($res['ok']) {
+                if ($occ && empty($res['duplicate'])) {
+                    \App\Libraries\Occupations::sync((int) $res['id'], $occ, $occMain);
+                }
                 $photoSaved = $photo && empty($res['duplicate']) ? $this->savePhoto((int) $res['id'], $photo) : false;
                 $ok[] = ['local_uuid' => $uuid, 'code' => $res['code'], 'score' => $res['score'], 'tier' => $res['tier'], 'photo' => $photoSaved, 'possible_duplicates' => $res['possible_duplicates'] ?? []];
                 if (empty($res['duplicate'])) {

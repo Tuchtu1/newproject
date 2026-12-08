@@ -86,7 +86,24 @@ $o = $options;
             <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <?= $sel('education_level', $o['education_level'], 'ระดับการศึกษา', false, $o['education_level'][0]) ?>
                 <?= $sel('thai_literacy', $o['thai_literacy'], 'การใช้ภาษาไทย', false, $o['thai_literacy'][0]) ?>
-                <?= $sel('occupation', $o['occupation'], 'อาชีพหลัก', true) ?>
+                <?php
+                $occInit = json_decode((string) old('occ_rows', ''), true);
+                if (! is_array($occInit)) {
+                    $occInit = $editing ? \App\Libraries\Occupations::of((int) $rec['id']) : [];
+                } else {
+                    $mi = (int) old('occ_main', 0);
+                    $occInit = array_map(static fn ($r, $i) => $r + ['m' => $i === $mi], $occInit, array_keys($occInit));
+                }
+                ?>
+                <div class="sm:col-span-2 lg:col-span-3 rounded-lg surface-2 border hairline p-3" x-data="occPicker(<?= esc(json_encode($occInit, JSON_UNESCAPED_UNICODE), 'attr') ?>)" x-effect="const b = broadOf(); if (b) m.occupation = b">
+                    <input type="hidden" name="occupations_sent" value="1">
+                    <input type="hidden" name="occ_rows" :value="JSON.stringify(out())">
+                    <input type="hidden" name="occ_main" :value="mainOut()">
+                    <div class="label !mb-1">อาชีพ — เลือกประเภทอาชีพ แล้วเลือกอาชีพ (ไม่มีในรายการเลือก “อื่น ๆ (ระบุ)”) · หนึ่งคนเพิ่มได้หลายอาชีพ</div>
+                    <p class="text-[11px] muted mb-2">“กลุ่มอาชีพมาตรฐาน” ด้านล่างเลือกให้อัตโนมัติจากอาชีพหลัก (ใช้คำนวณคะแนนและรายงาน)</p>
+                    <?= view('partials/occ_picker', ['withScript' => true]) ?>
+                </div>
+                <?= $sel('occupation', $o['occupation'], 'กลุ่มอาชีพมาตรฐาน (อัตโนมัติ)', true) ?>
                 <div>
                     <label class="label">รายได้ต่อเดือน (บาท)</label>
                     <input type="number" name="monthly_income_thb" min="0" step="1" x-model.number="m.monthly_income_thb" class="input num">

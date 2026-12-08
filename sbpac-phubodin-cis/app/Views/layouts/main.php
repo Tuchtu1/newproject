@@ -38,6 +38,7 @@ $roleTxt = esc(role_label($user['role'] ?? '')) . (isset($user['assigned_moo']) 
     </script>
 </head>
 <body class="min-h-screen" x-data="{ drawer: false }" @keydown.escape.window="drawer = false">
+<?= view('partials/page_loader') ?>
 
 <?php if ($navPos !== 'top'): ?>
 <!-- ===== Sidebar: แท็บเล็ต = แถบไอคอน · เดสก์ท็อป = เมนูเต็ม (ย่อได้) · ซ้ายหรือขวาตามที่ผู้ดูแลตั้ง ===== -->
@@ -213,6 +214,9 @@ $roleTxt = esc(role_label($user['role'] ?? '')) . (isset($user['assigned_moo']) 
                 <span><b style="color:var(--crit)">เว็บไซต์ปิดอยู่</b> — ผู้ใช้อื่นเห็นหน้า “<?= esc(brand('site_closed_title')) ?>” มีเพียงผู้ดูแลระบบที่ใช้งานได้</span>
                 <a href="<?= site_url('settings/access') ?>" class="underline ml-auto">เปิดระบบ</a>
             </div>
+        <?php endif ?>
+        <?php if (can('super_admin') && isset(\App\Libraries\DisplayPrefs::PAGES[$nav ?? ''])): ?>
+            <div id="admin-hidden-note" class="admin-hidden-note" hidden><?= icon('eye', 'w-4 h-4') ?><span>หน้านี้ซ่อนไว้ <b class="num"></b> รายการ (ผู้ใช้ทุกคนไม่เห็น)</span><a href="<?= site_url('settings/display') ?>#<?= esc($nav) ?>">ตั้งค่าการแสดงผล</a></div>
         <?php endif ?>
         <?= $this->renderSection('content') ?>
     </main>

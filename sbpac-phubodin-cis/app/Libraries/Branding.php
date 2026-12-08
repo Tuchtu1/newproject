@@ -83,10 +83,14 @@ class Branding
         'ui_preset'          => 'civic',
         'ui_motion'          => 'lively',
         'ui_accent'          => '',
+        'ui_colors'          => '[]',   // สีที่ผู้ดูแลเพิ่มเอง [{"n":"ชื่อ","c":"#rrggbb"}]
         'ui_lock'            => '0',
 
         // ---- เมนูหลัก (NavMenu) — JSON ----
         'nav_config'         => '',
+
+        // ---- ส่วน/คอลัมน์/ช่องข้อมูลที่ผู้ดูแลซ่อน (DisplayPrefs) — JSON array ของคีย์ ----
+        'display_hidden'     => '[]',
     ];
 
     /** ค่าลับ: เก็บแบบเข้ารหัส AES-256 และไม่ส่งกลับไปแสดงบนหน้าเว็บ */

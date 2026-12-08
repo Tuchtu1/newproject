@@ -6,10 +6,7 @@
 use App\Libraries\UiTheme;
 
 $presets = UiTheme::PRESETS;
-$accents = [
-    'navy' => ['กรมท่า', '#1f3c88'], 'ocean' => ['น้ำเงินฟ้า', '#0b5cad'], 'teal' => ['เขียวหัวเป็ด', '#0e6b74'], 'forest' => ['เขียวป่า', '#1f6a3b'],
-    'plum' => ['ม่วง', '#5a3b8f'], 'maroon' => ['เลือดหมู', '#8c2635'], 'ochre' => ['ทองหม่น', '#87590a'], 'graphite' => ['เทาถ่าน', '#343a44'],
-];
+$accents = UiTheme::ACCENT_LIST;
 $cur = [
     'preset' => $org['preset'], 'motion' => $org['motion'],
     'accent' => $b['ui_accent'], 'lock' => $org['lock'],
@@ -89,6 +86,41 @@ $mock = static function (array $m): string {
                     <span class="muted"><?= $l ?></span>
                 </label>
             <?php endforeach ?>
+            <!-- สีที่ผู้ดูแลเพิ่มเอง -->
+            <template x-for="(c, i) in colors" :key="c.c + i">
+                <label class="relative flex flex-col items-center gap-1.5 text-xs cursor-pointer w-16 text-center">
+                    <input type="radio" name="ui_accent" :value="c.c" class="sr-only" x-model="accent" @change="preview()">
+                    <span class="tp-swatch !w-11 !h-11" :style="'background:' + c.c" :aria-pressed="accent === c.c"><span x-show="accent === c.c"><?= icon('check', 'w-4 h-4') ?></span></span>
+                    <span class="muted truncate max-w-full" x-text="c.n"></span>
+                    <button type="button" class="absolute -top-1.5 right-0.5 w-5 h-5 grid place-items-center rounded-full border hairline" style="background:var(--surface)" @click.prevent="removeColor(i)" :aria-label="'ลบสี ' + c.n" title="ลบสีนี้"><?= icon('x', 'w-3 h-3') ?></button>
+                    <input type="hidden" name="ui_colors_c[]" :value="c.c"><input type="hidden" name="ui_colors_n[]" :value="c.n">
+                </label>
+            </template>
+        </div>
+
+        <!-- เพิ่มสีเอง -->
+        <div class="mt-5 pt-4 border-t hairline">
+            <div class="font-medium text-sm">เพิ่มสีของหน่วยงานเอง</div>
+            <p class="text-xs muted mt-0.5">เลือกสีแล้วกด “เพิ่มสี” · สีที่เพิ่มจะเลือกเป็นสีหลักของทั้งระบบได้ และผู้ใช้ทุกคนเลือกใช้ได้ในแผงปรับแต่งหน้าตา (สูงสุด <?= UiTheme::MAX_COLORS ?> สี) · กด “บันทึกให้ทุกคน” เพื่อบันทึก</p>
+            <div class="mt-3 flex flex-wrap items-end gap-3">
+                <label class="flex flex-col gap-1 text-xs muted">สี
+                    <span class="flex items-center gap-2">
+                        <input type="color" x-model="nc.c" @input="previewHex(nc.c)" class="w-11 h-11 rounded-lg border hairline cursor-pointer p-0.5" style="background:var(--surface)" aria-label="เลือกสี">
+                        <input x-model="nc.c" maxlength="7" class="input !w-28 num" placeholder="#f26a10" aria-label="รหัสสี" @input="okHex(nc.c) && previewHex(nc.c)">
+                    </span>
+                </label>
+                <label class="flex flex-col gap-1 text-xs muted">ชื่อสี
+                    <input x-model="nc.n" maxlength="30" class="input !w-44" placeholder="เช่น ส้มสดหน่วยงาน">
+                </label>
+                <button type="button" class="btn-ghost" @click="addColor()" :disabled="!okHex(nc.c) || colors.length >= <?= UiTheme::MAX_COLORS ?>"><?= icon('plus', 'w-4 h-4') ?>เพิ่มสี</button>
+                <div class="flex flex-wrap gap-1.5 text-xs">
+                    <span class="muted self-center">แนะนำ:</span>
+                    <?php foreach ([['#ff7a00', 'ส้มแสด'], ['#f59e0b', 'เหลืองอำพัน'], ['#e11d48', 'แดงชมพู'], ['#0891b2', 'ฟ้าน้ำทะเล'], ['#16a34a', 'เขียวใบไม้']] as [$hx, $nm]): ?>
+                        <button type="button" class="chip" @click="nc = { c: '<?= $hx ?>', n: '<?= $nm ?>' }; previewHex('<?= $hx ?>')"><span class="w-3 h-3 rounded-full" style="background:<?= $hx ?>"></span><?= $nm ?></button>
+                    <?php endforeach ?>
+                </div>
+            </div>
+            <p class="text-xs mt-2" x-show="okHex(nc.c) && App.inkFor(nc.c) !== '#ffffff'" x-cloak style="color:var(--warn)">สีนี้ค่อนข้างสว่าง — ระบบจะใช้ตัวอักษรสีเข้มบนปุ่มและแถบเมนูให้อ่านง่ายอัตโนมัติ</p>
         </div>
     </section>
 
@@ -139,6 +171,27 @@ function appearance() {
     return {
         preset: <?= json_encode($cur['preset']) ?>,
         accent: <?= json_encode($cur['accent']) ?>,
+        colors: <?= json_encode(UiTheme::colors(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>,
+        nc: { c: '#f26a10', n: '' },
+        okHex: (v) => /^#[0-9a-f]{6}$/i.test(v || ''),
+        addColor() {
+            const c = this.nc.c.toLowerCase();
+            if (!this.okHex(c)) return;
+            if (!this.colors.some((x) => x.c === c)) this.colors.push({ c, n: this.nc.n.trim() || c });
+            this.accent = c; this.preview();
+            this.nc = { c: '#f26a10', n: '' };
+        },
+        removeColor(i) {
+            const c = this.colors[i].c;
+            this.colors.splice(i, 1);
+            if (this.accent === c) { this.accent = ''; this.preview(); }
+        },
+        /* ลองดูสีที่กำลังเลือก (ยังไม่เพิ่ม) */
+        previewHex(h) { if (this.okHex(h)) this.applyHex(h.toLowerCase()); },
+        applyHex(h) {
+            const d = document.documentElement, ink = App.inkFor(h);
+            d.dataset.accent = 'custom'; d.style.setProperty('--accent-base', h); d.style.setProperty('--ink-custom', ink); d.dataset.ink = ink === '#ffffff' ? 'light' : 'dark';
+        },
         motion: <?= json_encode($cur['motion']) ?>,
         play: '',
         names: <?= json_encode(array_map(static fn ($p) => $p['name'], $presets), JSON_UNESCAPED_UNICODE) ?>,
@@ -149,6 +202,7 @@ function appearance() {
             d.dataset.preset = this.preset; d.dataset.bar = p.bar; d.dataset.tone = p.tone; d.dataset.side = p.side;
             d.dataset.radius = p.radius; d.dataset.size = p.size; d.dataset.accent = this.accent || p.accent; d.dataset.motion = this.motion;
             d.style.removeProperty('--accent-base'); d.style.removeProperty('--ink-custom'); delete d.dataset.ink;
+            if (this.okHex(this.accent)) this.applyHex(this.accent);
         },
         replay(k) { this.play = ''; requestAnimationFrame(() => requestAnimationFrame(() => { this.play = k; })); },
     };

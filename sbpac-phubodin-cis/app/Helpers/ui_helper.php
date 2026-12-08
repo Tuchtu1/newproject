@@ -111,6 +111,8 @@ if (! function_exists('icon')) {
             'gps'       => '<circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><circle cx="12" cy="12" r="7"/>',
             'save'      => '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/>',
             'presentation' => '<path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/>',
+            'pencil'    => '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+            'briefcase' => '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 13h20"/>',
             'leaf'      => '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/>',
             'sparkles'  => '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/>',
             'heart'     => '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"/>',
@@ -184,7 +186,7 @@ if (! function_exists('chart_card')) {
             $legend .= '<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[3px]" style="background:' . $color . '"></span>' . $label . '</span>';
         }
         // หัวกราฟแบบ "ภาพประกอบรายงาน": ภาพที่ N · หมวด / ชื่อ / คำอธิบาย / ปุ่มวิธีอ่าน
-        $h  = '<section class="chart-card reveal ' . ($o['class'] ?? '') . '" style="--k:' . $tone . '">';
+        $h  = '<section class="chart-card reveal ' . ($o['class'] ?? '') . '" style="--k:' . $tone . '"' . hide_attr('chart.' . $id) . '>';
         $h .= '<header class="chart-head"><div class="flex items-start gap-3 min-w-0"><span class="chart-ico">' . icon($o['icon'] ?? 'chart', 'w-5 h-5') . '</span><div class="min-w-0">';
         $h .= '<div class="chart-tag"><span class="fig-no">' . (isset($o['no']) ? 'ภาพที่ ' . $o['no'] : '') . '</span>' . (! empty($o['tag']) ? '<span>' . $o['tag'] . '</span>' : '') . '</div>';
         $h .= '<h3 class="card-title">' . $title . '</h3>';
@@ -217,5 +219,32 @@ if (! function_exists('chart_card')) {
             $h .= '<footer class="chart-note">' . icon('info', 'w-3.5 h-3.5') . '<span>' . $o['note'] . '</span></footer>';
         }
         return $h . '</section>';
+    }
+}
+
+if (! function_exists('hide_attr')) {
+    /**
+     * เครื่องหมาย “ส่วนที่ผู้ดูแลซ่อนได้” ใส่ในแท็กเปิดของส่วน: <section<?= hide_attr('page.key', 'ชื่อที่แสดงในหน้าตั้งค่า') ?> ...>
+     * ป้ายชื่อใช้เฉพาะหน้าตั้งค่า (DisplayPrefs::catalog อ่านจากซอร์ส) จึงต้องเป็นข้อความในเครื่องหมาย ' เท่านั้น
+     */
+    function hide_attr(string $key, string $label = ''): string
+    {
+        return ' data-hide="' . esc($key, 'attr') . '"' . (\App\Libraries\DisplayPrefs::isHidden($key) ? ' data-off' : '');
+    }
+}
+
+if (! function_exists('col_attr')) {
+    /** เครื่องหมายคอลัมน์ที่ซ่อนได้ ใส่ที่ <th> (ตารางต้องมี data-tbl) — ช่องในแถวถูกซ่อนตามตำแหน่งด้วย app.js */
+    function col_attr(string $key, string $label = ''): string
+    {
+        return ' data-col="' . esc($key, 'attr') . '"' . (\App\Libraries\DisplayPrefs::isHidden($key) ? ' data-off' : '');
+    }
+}
+
+if (! function_exists('house_no')) {
+    /** บ้านเลขที่: “80/ม.4” → “80 ม.4” (คง / ไว้เฉพาะเลขแบบ 80/1) */
+    function house_no(?string $no): string
+    {
+        return trim((string) preg_replace('~\s*/\s*(ม\.\s*\d+)\s*$~u', ' $1', (string) $no));
     }
 }

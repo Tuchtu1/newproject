@@ -11,7 +11,7 @@ $init = [
     'year' => $en['installed_year'] ?? '', 'fund' => $en['funded_by'] ?? '', 'uses' => array_values($uses), 'backup' => $en['backup'] ?? '', 'note' => $en['note'] ?? '',
 ];
 ?>
-<section id="energy" class="card card-pad mt-4 reveal" x-data='{ ed: false, f: <?= json_encode($init, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS) ?> }'>
+<section<?= hide_attr('households.d_energy', 'หน้ารายบ้าน › ไฟฟ้าและพลังงานของบ้าน') ?> id="energy" class="card card-pad mt-4 reveal" x-data='{ ed: false, f: <?= json_encode($init, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS) ?> }'>
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
             <div class="chart-tag">ข้อมูลรายครอบครัว</div>

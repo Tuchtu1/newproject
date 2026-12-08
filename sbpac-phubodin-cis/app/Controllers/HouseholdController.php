@@ -20,7 +20,7 @@ class HouseholdController extends BaseController
     public function index()
     {
         $moo = session('user')['assigned_moo'] ?? null;
-        $sql = "SELECT h.id, h.house_code, h.house_no, h.house_condition, h.house_type, h.has_toilet, v.moo_no, s.id AS sub_id, s.subvillage_name_th,
+        $sql = "SELECT h.id, h.house_code, h.house_no, h.house_condition, h.house_type, h.building_type, h.has_toilet, v.moo_no, s.id AS sub_id, s.subvillage_name_th,
                     COUNT(r.id) members, MAX(r.vuln_score) max_score, SUM(r.alert_tier LIKE 'แดง%') red,
                     SUM(r.age < 15) kids, SUM(r.age >= 60) elders, SUM(r.nationality <> 'ไทย') non_thai,
                     SUM(r.monthly_income_thb) income, SUM(r.is_sample) sampled,
@@ -30,15 +30,15 @@ class HouseholdController extends BaseController
                 FROM households h
                 JOIN villages v ON v.id = h.village_id
                 JOIN subvillages s ON s.id = h.subvillage_id
-                JOIN sample_residents r ON r.household_id = h.id AND r.resident_status = 'active'"
+                LEFT JOIN sample_residents r ON r.household_id = h.id AND r.resident_status = 'active'"
                 . ($moo ? ' WHERE v.moo_no = ' . (int) $moo : '') . '
                 GROUP BY h.id ORDER BY max_score DESC, members DESC';
         $rows = db_connect()->query($sql)->getResultArray();
         $data = array_map(static fn ($h) => [
-            'id' => (int) $h['id'], 'code' => $h['house_code'], 'no' => $h['house_no'], 'cond' => $h['house_condition'], 'type' => $h['house_type'],
+            'id' => (int) $h['id'], 'code' => $h['house_code'], 'no' => $h['house_no'], 'cond' => $h['house_condition'], 'type' => $h['house_type'], 'btype' => $h['building_type'] ?: 'บ้าน',
             'toilet' => (int) $h['has_toilet'], 'moo' => (int) $h['moo_no'], 'sub' => (int) $h['sub_id'], 'subname' => $h['subvillage_name_th'],
             'n' => (int) $h['members'], 'score' => (int) $h['max_score'], 'red' => (int) $h['red'], 'kids' => (int) $h['kids'], 'elders' => (int) $h['elders'],
-            'non_thai' => (int) $h['non_thai'], 'pc' => (int) round($h['income'] / max(1, $h['members'])), 'sampled' => (int) $h['sampled'],
+            'non_thai' => (int) $h['non_thai'], 'pc' => (int) round((float) $h['income'] / max(1, (int) $h['members'])), 'sampled' => (int) $h['sampled'],
             'oos' => (int) $h['oos'], 'students' => (int) $h['students'],
             'head' => $h['head'] ?? '', 'photo' => $h['photo'] ? base_url($h['photo']) : null,
             'tier' => VulnerabilityScorer::tierKey(VulnerabilityScorer::tierFor((int) $h['max_score'])),
@@ -56,7 +56,7 @@ class HouseholdController extends BaseController
             'sizes'       => $sizes,
             'subvillages' => Analytics::forCurrentUser()->subvillages(),
             'nav'         => 'households',
-            'title'       => 'ครัวเรือนและบ้าน',
+            'title'       => 'บ้านและครัวเรือน',
         ]);
     }
 
@@ -98,14 +98,24 @@ class HouseholdController extends BaseController
         if (! $h) {
             return redirect()->to(site_url('households'))->with('error', 'ไม่มีสิทธิ์แก้ไขครัวเรือนนี้');
         }
-        $in = $this->request->getPost();
-        db_connect()->table('households')->where('id', $id)->update([
-            'house_type'      => in_array($in['house_type'] ?? '', self::HOUSE_TYPES, true) ? $in['house_type'] : $h['house_type'],
-            'house_condition' => in_array($in['house_condition'] ?? '', self::CONDITIONS, true) ? $in['house_condition'] : $h['house_condition'],
-            'ownership'       => in_array($in['ownership'] ?? '', self::OWNERSHIP, true) ? $in['ownership'] : $h['ownership'],
-            'has_toilet'      => ! empty($in['has_toilet']) ? 1 : 0,
-            'note'            => mb_substr(trim((string) ($in['note'] ?? '')), 0, 500) ?: null,
-        ]);
+        $in  = $this->request->getPost();
+        $upd = [];
+        if (in_array($in['building_type'] ?? '', \App\Libraries\FormOptions::BUILDING_TYPES, true)) {
+            $upd['building_type'] = $in['building_type'];
+        }
+        // ฟอร์มข้อมูลบ้านเต็มชุด (มี _full) — ฟอร์มย่อยเปลี่ยนเฉพาะประเภทบ้าน
+        if (! empty($in['_full'])) {
+            $upd += [
+                'house_type'      => in_array($in['house_type'] ?? '', self::HOUSE_TYPES, true) ? $in['house_type'] : $h['house_type'],
+                'house_condition' => in_array($in['house_condition'] ?? '', self::CONDITIONS, true) ? $in['house_condition'] : $h['house_condition'],
+                'ownership'       => in_array($in['ownership'] ?? '', self::OWNERSHIP, true) ? $in['ownership'] : $h['ownership'],
+                'has_toilet'      => ! empty($in['has_toilet']) ? 1 : 0,
+                'note'            => mb_substr(trim((string) ($in['note'] ?? '')), 0, 500) ?: null,
+            ];
+        }
+        if ($upd) {
+            db_connect()->table('households')->where('id', $id)->update($upd);
+        }
         Pdpa::audit('UPDATE_HOUSEHOLD', $h['house_code']);
 
         return redirect()->to(site_url('households/' . $id))->with('success', 'บันทึกข้อมูลบ้านแล้ว');

@@ -5,6 +5,7 @@ $tabs = [
     'access'   => ['settings/access', 'เปิด-ปิดระบบ', 'lock'],
     'appearance' => ['settings/appearance', 'รูปแบบหน้าตา', 'palette'],
     'menu'     => ['settings/menu', 'เมนู', 'menu'],
+    'display'  => ['settings/display', 'การแสดงผล', 'eye'],
     'notify'   => ['settings/notify', 'อีเมลแจ้งเตือน', 'mail'],
     'alerts'   => ['settings/alerts', 'กฎเตือนภัย', 'alert'],
     'targets'  => ['settings/targets', 'ค่าเป้าหมาย / รอบสำรวจ', 'target'],

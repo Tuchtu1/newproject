@@ -262,11 +262,11 @@
       if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return;
       if (/export|csv|print|logout|\.(pdf|xlsx?|zip)$/i.test(url.pathname + url.search)) return;
       e.preventDefault();
-      d.classList.add("leaving");
+      d.classList.add("leaving", "navigating"); // + หน้าโหลด (partials/page_loader)
       setTimeout(() => { location.href = a.href; }, 180);
       setTimeout(() => d.classList.toggle("leaving", false), 1500);
     });
-    window.addEventListener("pageshow", () => d.classList.toggle("leaving", false));
+    window.addEventListener("pageshow", (e) => { if (e.persisted) d.classList.remove("leaving", "navigating"); });
 
     // แถบความคืบหน้าการเลื่อน + ปุ่มกลับขึ้นบน
     const bar = document.createElement("div");
@@ -287,7 +287,50 @@
     onScroll();
   };
 
+  /* ---------- คอลัมน์ที่ผู้ดูแลซ่อน (ตั้งค่า → การแสดงผล) ----------
+     หัวตาราง <th data-col data-off> ถูกซ่อนด้วย CSS · ที่นี่ซ่อนช่องในแถวตามตำแหน่งเดียวกัน
+     นับ colspan (แถวรวมที่ผสานช่อง จะลด colspan แทนการซ่อน) และเฝ้าแถวที่ Alpine วาดใหม่ */
+  /** บ้านเลขที่: “80/ม.4” → “80 ม.4” (คง / ไว้เฉพาะเลขแบบ 80/1) */
+  App.houseNo = (no) => String(no ?? "").replace(/\s*\/\s*(ม\.\s*\d+)\s*$/u, " $1").trim();
+
+  App.hideCols = () => {
+    document.querySelectorAll("table[data-tbl]").forEach((t) => {
+      const head = t.tHead && t.tHead.rows[0];
+      if (!head) return;
+      const off = new Set();
+      let pos = 0;
+      [...head.cells].forEach((th) => {
+        const span = th.colSpan || 1;
+        if (th.hasAttribute("data-off")) for (let i = 0; i < span; i++) off.add(pos + i);
+        pos += span;
+      });
+      if (!off.size) return;
+      const fix = () => {
+        [...t.querySelectorAll(":scope > tbody > tr, :scope > tfoot > tr")].forEach((tr) => {
+          let p = 0;
+          [...tr.cells].forEach((td) => {
+            const span = +(td.dataset.span || td.colSpan || 1);
+            let hit = 0;
+            for (let i = 0; i < span; i++) if (off.has(p + i)) hit++;
+            if (span === 1) td.toggleAttribute("data-off", hit === 1);
+            else if (hit) { td.dataset.span = span; td.colSpan = Math.max(1, span - hit); if (hit === span) td.setAttribute("data-off", ""); }
+            p += span;
+          });
+        });
+      };
+      fix();
+      new MutationObserver(fix).observe(t, { childList: true, subtree: true });
+    });
+    // ผู้ดูแล: บอกว่าหน้านี้มีส่วนที่ซ่อนไว้
+    const note = document.getElementById("admin-hidden-note");
+    if (note) {
+      const n = new Set([...document.querySelectorAll("[data-hide][data-off], th[data-col][data-off]")].map((e) => e.dataset.hide || e.dataset.col)).size;
+      if (n) { note.querySelector("b").textContent = n; note.hidden = false; }
+    }
+  };
+
   document.addEventListener("DOMContentLoaded", () => {
+    App.hideCols();
     App.initMotion();
     App.observe();
     App.renderNet();

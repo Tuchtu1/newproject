@@ -29,7 +29,7 @@ $grid0   = count(array_filter($e['sub'], static fn ($s) => $s['grid_status'] ===
 <?php endif ?>
 
 <!-- บริบทพื้นที่ -->
-<section class="card card-pad mt-4" x-data="{ edit: false }">
+<section class="card card-pad mt-4" x-data="{ edit: false }"<?= hide_attr('energy.context', 'บริบทพื้นที่ (ที่ดิน ไฟ น้ำ ถนน)') ?>>
     <div class="flex items-start justify-between gap-3">
         <div><h3 class="card-title">บริบทพื้นที่</h3><p class="card-sub"><?= esc($b['area_source']) ?></p></div>
         <?php if ($isAdmin): ?><button type="button" class="chip" @click="edit = !edit" x-text="edit ? 'ยกเลิก' : 'แก้ไข'"></button><?php endif ?>
@@ -54,7 +54,7 @@ $grid0   = count(array_filter($e['sub'], static fn ($s) => $s['grid_status'] ===
 </section>
 
 <!-- ตัวเลขสำคัญ -->
-<section class="mt-4 grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3">
+<section<?= hide_attr('energy.kpis', 'ตัวเลขสำคัญ') ?> class="mt-4 grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3">
     <?php foreach ([
         ['ไฟฟ้า กฟภ. เข้าถึง', nf($k['grid_hh']), 'ครัวเรือน', $grid0 === count($e['sub']) ? 'ไม่มีสายส่งในทุกกลุ่มบ้าน (' . $grid0 . '/' . count($e['sub']) . ')' : $pc($k['grid_hh'], $hh) . '% ของครัวเรือน', 'var(--crit)'],
         ['ใช้โซลาร์เซลล์', nf($solar), 'ครัวเรือน', $pc($solar, $hh) . '% · ครัวเรือน ' . nf($k['solar_home']) . ' · ไมโครกริด ' . nf($k['microgrid']), 'var(--text)'],
@@ -98,18 +98,18 @@ $grid0   = count(array_filter($e['sub'], static fn ($s) => $s['grid_status'] ===
 </section>
 
 <!-- รายกลุ่มบ้าน -->
-<section id="area" class="card mt-4 overflow-hidden" x-data="{ ed: null }">
+<section id="area" class="card mt-4 overflow-hidden" x-data="{ ed: null }"<?= hide_attr('energy.area', 'ตารางรายกลุ่มบ้าน') ?>>
     <div class="card-pad pb-3">
         <h3 class="card-title">การเข้าถึงไฟฟ้ารายกลุ่มบ้าน</h3>
         <p class="card-sub">สถานะสายส่ง กฟภ. ระยะถึงแนวสายส่งที่ใกล้ที่สุด ไมโครกริดชุมชน และข้อจำกัด<?= $canArea ? ' · กด “แก้ไข” เพื่อบันทึกข้อมูลจริงของกลุ่มบ้าน' : '' ?></p>
     </div>
     <div class="overflow-x-auto">
-        <table class="w-full text-sm min-w-[980px]">
+        <table class="w-full text-sm min-w-[980px]" data-tbl="energy-area">
             <thead class="surface-2"><tr class="text-left text-xs muted">
-                <th class="px-4 py-2 font-medium">กลุ่มบ้าน</th><th class="px-3 py-2 font-medium text-right">ครัวเรือน</th><th class="px-3 py-2 font-medium">ไฟฟ้า กฟภ.</th>
-                <th class="px-3 py-2 font-medium text-right">ถึงสายส่ง</th><th class="px-3 py-2 font-medium text-right">โซลาร์ครัวเรือน</th><th class="px-3 py-2 font-medium">ไมโครกริด</th>
-                <th class="px-3 py-2 font-medium text-right">ไม่มีไฟ</th><th class="px-3 py-2 font-medium text-right">ระบบชำรุด</th><th class="px-3 py-2 font-medium text-right">ชม./วัน</th>
-                <th class="px-3 py-2 font-medium">ข้อจำกัด</th><?php if ($canArea): ?><th class="px-3 py-2"></th><?php endif ?>
+                <th class="px-4 py-2 font-medium">กลุ่มบ้าน</th><th class="px-3 py-2 font-medium text-right"<?= col_attr('energy.a_hh', 'รายกลุ่มบ้าน › ครัวเรือน') ?>>ครัวเรือน</th><th class="px-3 py-2 font-medium"<?= col_attr('energy.a_pea', 'รายกลุ่มบ้าน › ไฟฟ้า กฟภ.') ?>>ไฟฟ้า กฟภ.</th>
+                <th class="px-3 py-2 font-medium text-right"<?= col_attr('energy.a_grid', 'รายกลุ่มบ้าน › ถึงสายส่ง') ?>>ถึงสายส่ง</th><th class="px-3 py-2 font-medium text-right"<?= col_attr('energy.a_solar', 'รายกลุ่มบ้าน › โซลาร์ครัวเรือน') ?>>โซลาร์ครัวเรือน</th><th class="px-3 py-2 font-medium"<?= col_attr('energy.a_micro', 'รายกลุ่มบ้าน › ไมโครกริด') ?>>ไมโครกริด</th>
+                <th class="px-3 py-2 font-medium text-right"<?= col_attr('energy.a_none', 'รายกลุ่มบ้าน › ไม่มีไฟ') ?>>ไม่มีไฟ</th><th class="px-3 py-2 font-medium text-right"<?= col_attr('energy.a_broken', 'รายกลุ่มบ้าน › ระบบชำรุด') ?>>ระบบชำรุด</th><th class="px-3 py-2 font-medium text-right"<?= col_attr('energy.a_hours', 'รายกลุ่มบ้าน › ชม./วัน') ?>>ชม./วัน</th>
+                <th class="px-3 py-2 font-medium"<?= col_attr('energy.a_limit', 'รายกลุ่มบ้าน › ข้อจำกัด') ?>>ข้อจำกัด</th><?php if ($canArea): ?><th class="px-3 py-2"></th><?php endif ?>
             </tr></thead>
             <tbody>
             <?php foreach ($e['sub'] as $s): $sysN = $s['working'] + $s['partial'] + $s['broken']; ?>
@@ -148,7 +148,7 @@ $grid0   = count(array_filter($e['sub'], static fn ($s) => $s['grid_status'] ===
 </section>
 
 <!-- ครัวเรือนที่ต้องช่วยเหลือ -->
-<section class="card mt-4" x-data="energyNeeds()">
+<section class="card mt-4" x-data="energyNeeds()"<?= hide_attr('energy.needs', 'ครัวเรือนที่ต้องช่วยเหลือ') ?>>
     <div class="card-pad pb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
             <h3 class="card-title">ครัวเรือนที่ต้องช่วยเหลือด้านไฟฟ้า</h3>
