@@ -20,6 +20,35 @@ class IntegrationController extends BaseController
         return view('settings/' . $tab, $extra + ['b' => Branding::all(), 'tab' => $tab, 'nav' => 'settings', 'title' => 'ตั้งค่าระบบ']);
     }
 
+    // ---------------------------------------------------------------- history (ประวัติการแก้ไข)
+    public function history()
+    {
+        $f    = ['area' => (string) $this->request->getGet('area'), 'q' => trim((string) $this->request->getGet('q'))];
+        $per  = 40;
+        $page = max(1, (int) $this->request->getGet('page'));
+        $all  = [];
+        foreach (\App\Libraries\DisplayPrefs::catalog() as $p) {
+            foreach ($p['groups'] as $items) {
+                foreach ($items as $k => $l) {
+                    $all[$k] = $p['label'] . ' › ' . $l;
+                }
+            }
+        }
+
+        return $this->page('history', [
+            'rows' => \App\Libraries\ChangeLog::list($f, $per, ($page - 1) * $per), 'total' => \App\Libraries\ChangeLog::count($f),
+            'f' => $f, 'pg' => $page, 'per' => $per, 'dispLabels' => $all,
+        ]);
+    }
+
+    public function restoreHistory(int $id)
+    {
+        [$ok, $msg] = \App\Libraries\ChangeLog::restore($id);
+        Pdpa::audit('UPDATE_SETTINGS');
+
+        return redirect()->back()->with($ok ? 'success' : 'error', $msg);
+    }
+
     // ---------------------------------------------------------------- appearance
     public function access()
     {
@@ -86,11 +115,19 @@ class IntegrationController extends BaseController
     // ---------------------------------------------------------------- display (ซ่อนส่วน/คอลัมน์/ช่องข้อมูล)
     public function display()
     {
-        return $this->page('display', ['catalog' => \App\Libraries\DisplayPrefs::catalog(), 'hidden' => \App\Libraries\DisplayPrefs::hidden()]);
+        $role = (string) $this->request->getGet('role');
+        $role = isset(NavMenu::ROLES[$role]) ? $role : '';
+        $sets = \App\Libraries\DisplayPrefs::roleSets();
+
+        return $this->page('display', [
+            'catalog' => \App\Libraries\DisplayPrefs::catalog(), 'role' => $role, 'sets' => $sets,
+            'own'     => $role !== '' && isset($sets[$role]),
+            'hidden'  => array_fill_keys(\App\Libraries\DisplayPrefs::listFor($role), true),
+        ]);
     }
 
     /** ฟอร์มส่งคีย์ที่ “แสดง” (ติ๊กไว้) → ที่เหลือคือซ่อน */
-    public function saveDisplay()
+    private function postedHidden(): array
     {
         $shown = array_fill_keys((array) $this->request->getPost('show'), true);
         $hide  = [];
@@ -103,11 +140,36 @@ class IntegrationController extends BaseController
                 }
             }
         }
-        $n = \App\Libraries\DisplayPrefs::save($hide);
-        Pdpa::audit('UPDATE_DISPLAY', 'hidden=' . $n);
 
-        return redirect()->to(site_url('settings/display') . '#' . preg_replace('/[^a-z]/', '', (string) $this->request->getPost('page')))
-            ->with('success', $n ? 'บันทึกแล้ว · ซ่อนอยู่ ' . $n . ' รายการ' : 'บันทึกแล้ว · แสดงทุกรายการ');
+        return $hide;
+    }
+
+    public function saveDisplay()
+    {
+        $role = (string) $this->request->getPost('role');
+        $role = isset(NavMenu::ROLES[$role]) ? $role : '';
+        $own  = $role === '' || $this->request->getPost('own') === '1';
+        $n    = \App\Libraries\DisplayPrefs::save($this->postedHidden(), $role, $own);
+        Pdpa::audit('UPDATE_DISPLAY', 'hidden=' . $n . ($role ? ' role=' . $role : ''));
+        $who = $role ? NavMenu::ROLES[$role] : 'ทุกบทบาท';
+
+        return redirect()->to(site_url('settings/display') . ($role ? '?role=' . $role : '') . '#' . preg_replace('/[^a-z]/', '', (string) $this->request->getPost('page')))
+            ->with('success', ! $own ? $who . ' กลับไปใช้ชุดเดียวกับทุกบทบาทแล้ว' : ('บันทึกแล้ว (' . $who . ') · ' . ($n ? 'ซ่อนอยู่ ' . $n . ' รายการ' : 'แสดงทุกรายการ')));
+    }
+
+    /** ดูตัวอย่างก่อนบันทึก: เก็บชุดที่ติ๊กไว้ในเซสชัน แล้วเปิดหน้านั้นด้วย ?dp_preview=1 */
+    public function previewDisplay()
+    {
+        $page = (string) $this->request->getPost('preview_page');
+        if (! isset(\App\Libraries\DisplayPrefs::PAGES[$page])) {
+            return redirect()->back();
+        }
+        $role = (string) $this->request->getPost('role');
+        $own  = $role === '' || $this->request->getPost('own') === '1';
+        $keys = $own ? \App\Libraries\DisplayPrefs::clean($this->postedHidden()) : \App\Libraries\DisplayPrefs::baseList();
+        session()->set('dp_preview', ['keys' => $keys, 'role' => isset(NavMenu::ROLES[$role]) ? $role : '', 'page' => $page]);
+
+        return redirect()->to(site_url($page === 'dashboard' ? '/' : $page) . '?dp_preview=1');
     }
 
     public function menu()

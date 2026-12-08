@@ -81,7 +81,8 @@ $recs = [
     <section class="slide">
         <div class="w-full max-w-6xl">
             <div class="st eyebrow">01 · พื้นที่และประชากร</div>
-            <h2 class="st text-3xl sm:text-5xl font-semibold mt-3">3 หมู่บ้าน · 8 กลุ่มบ้าน · ติดชายแดนเมียนมา</h2>
+            <h2 class="st text-3xl sm:text-5xl font-semibold mt-3"><?= count($s['villages']) ?> หมู่บ้าน · <?= count($s['subvillages']) ?> กลุ่มบ้าน · ติดชายแดนเมียนมา</h2>
+            <p class="st text-slate-300 mt-3 text-lg">ทะเบียนรายบุคคลครบ <?= nf($s['sample']) ?> คน ใน <?= nf($s['reg_households']) ?> ครัวเรือน<?= $s['sample_n'] ? ' · สำรวจเชิงลึก ' . nf($s['sample_n']) . ' คน' : '' ?> · ปรับปรุงต่อเนื่องจากการสำรวจภาคสนาม</p>
             <div class="st grid grid-cols-2 lg:grid-cols-4 gap-4 mt-10">
                 <?php foreach ([[$s['population'], 'ประชากรทั้งหมด (คน)'], [$s['households'], 'หลังคาเรือน'], [$s['reg_households'], 'ครัวเรือนในทะเบียนระบบ'], [$s['pop_non_thai'], 'ไม่ใช่สัญชาติไทย']] as [$v, $l]): ?>
                     <div class="glass rounded-xl p-6"><div class="text-4xl sm:text-6xl font-semibold num" data-count="<?= $v ?>">0</div><div class="text-slate-300 mt-2"><?= $l ?></div></div>
@@ -109,7 +110,7 @@ $recs = [
                     <div class="big-box rounded-xl p-6 border min-w-0" style="background:<?= $c ?>14;border-color:<?= $c ?>55">
                         <div class="flex items-center gap-2 text-slate-200"><span class="w-3 h-3 rounded-full <?= $k === 'red' ? '' : '' ?>" style="background:<?= $c ?>"></span><?= $l ?></div>
                         <div class="big num mt-3" style="color:<?= $c ?>" data-count="<?= $t[$k] ?>">0</div>
-                        <div class="text-slate-300 mt-1"><?= $pct($t[$k], 2) ?>% ของกลุ่มตัวอย่าง</div>
+                        <div class="text-slate-300 mt-1"><?= $pct($t[$k], 2) ?>% ของประชากรในทะเบียน</div>
                     </div>
                 <?php endforeach ?>
             </div>
@@ -167,11 +168,79 @@ $recs = [
         </div>
     </section>
 
-    <!-- 6 budget -->
+    <!-- 6 occupations -->
+    <?php if ($occ['top']): $maxO = max(1, $occ['top'][0]['total']); ?>
+    <section class="slide">
+        <div class="w-full max-w-6xl">
+            <div class="st eyebrow">05 · อาชีพและฐานเศรษฐกิจ</div>
+            <h2 class="st text-3xl sm:text-5xl font-semibold mt-3">ผู้มีอาชีพ <span class="gold-text num" data-count="<?= $occ['working'] ?>">0</span> คน · <?= nf($occ['types']) ?> อาชีพ</h2>
+            <p class="st text-slate-300 mt-3 text-lg">คิดเป็น <?= $pct($occ['working'], 1) ?>% ของประชากร (ไม่รวมนักเรียน ผู้สูงอายุ และผู้ไม่ได้ทำงาน) · หนึ่งคนทำได้หลายอาชีพ</p>
+            <div class="st grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-8 mt-8">
+                <div class="space-y-3">
+                    <div class="text-sm text-slate-400">อาชีพเด่น 6 อันดับ (คน · รวมอาชีพหลักและรอง)</div>
+                    <?php foreach ($occ['top'] as $i => $o): ?>
+                        <div>
+                            <div class="flex justify-between gap-4 text-base"><span class="truncate"><span class="text-royal-400 num mr-2"><?= $i + 1 ?></span><?= esc($o['name']) ?> <span class="text-xs text-slate-500"><?= esc($o['cat']) ?></span></span><span class="num font-semibold shrink-0"><?= nf($o['total']) ?></span></div>
+                            <div class="h-2.5 rounded-full bg-white/10 overflow-hidden mt-1.5"><div class="grow h-full rounded-full" style="width:0;background:#d8b65a" data-w="<?= $o['total'] / $maxO * 100 ?>%"></div></div>
+                        </div>
+                    <?php endforeach ?>
+                </div>
+                <div class="space-y-3">
+                    <div class="text-sm text-slate-400">ร้อยละผู้มีอาชีพ รายหมู่บ้าน</div>
+                    <?php foreach ($occ['by_moo'] as $m => $b): $r = $b['working'] / max(1, $b['pop']) * 100; ?>
+                        <div class="glass rounded-xl px-4 py-3">
+                            <div class="flex justify-between text-sm"><span>หมู่ที่ <?= $m ?></span><span class="num"><?= nf($b['working']) ?> / <?= nf($b['pop']) ?> คน</span></div>
+                            <div class="flex items-center gap-3 mt-2"><div class="flex-1 h-2.5 rounded-full bg-white/10 overflow-hidden"><div class="grow h-full rounded-full bg-sbpac-400" style="width:0" data-w="<?= $r ?>%"></div></div><span class="num font-semibold w-14 text-right"><?= nf($r, 1) ?>%</span></div>
+                        </div>
+                    <?php endforeach ?>
+                    <?php if ($occ['cats']): ?>
+                        <div class="text-xs text-slate-400 leading-relaxed">ประเภทอาชีพหลัก: <?= implode(' · ', array_map(static fn ($k, $v) => esc($k) . ' <b class="text-slate-200 num">' . nf($v) . '</b>', array_keys($occ['cats']), $occ['cats'])) ?></div>
+                    <?php endif ?>
+                </div>
+            </div>
+        </div>
+    </section>
+    <?php endif ?>
+
+    <!-- 7 follow-up / assistance -->
+    <?php $ar = $assist['red']; $arT = max(1, $ar['total']); ?>
+    <section class="slide">
+        <div class="w-full max-w-6xl">
+            <div class="st eyebrow">06 · การช่วยเหลือและติดตามผล</div>
+            <h2 class="st text-3xl sm:text-5xl font-semibold mt-3">กลุ่มวิกฤตได้รับการดูแลแล้ว <span class="gold-text"><span data-count="<?= round(($ar['planned'] + $ar['progress'] + $ar['done']) / $arT * 100, 1) ?>" data-dec="1">0</span>%</span></h2>
+            <p class="st text-slate-300 mt-3 text-lg">จากกลุ่มวิกฤต <?= nf($ar['total']) ?> คน · บันทึกการช่วยเหลือรวม <?= nf($assist['actions']) ?> ครั้ง ครอบคลุม <?= nf($assist['touched']) ?> คน</p>
+            <div class="st grid grid-cols-2 lg:grid-cols-4 gap-4 mt-8">
+                <?php foreach ([['done', 'ช่วยเหลือแล้ว', '#0aac23'], ['progress', 'กำลังดำเนินการ', '#38bdf8'], ['planned', 'วางแผนแล้ว', '#fbb315'], ['none', 'ยังไม่ได้รับการช่วยเหลือ', '#dc3c3d']] as [$k, $l, $c]): ?>
+                    <div class="rounded-xl p-5 border" style="background:<?= $c ?>14;border-color:<?= $c ?>55">
+                        <div class="flex items-center gap-2 text-slate-200 text-sm"><span class="w-2.5 h-2.5 rounded-full" style="background:<?= $c ?>"></span><?= $l ?></div>
+                        <div class="text-4xl sm:text-5xl font-semibold num mt-2" style="color:<?= $c ?>" data-count="<?= $ar[$k] ?>">0</div>
+                        <div class="text-slate-400 text-sm mt-1"><?= nf($ar[$k] / $arT * 100, 1) ?>%</div>
+                    </div>
+                <?php endforeach ?>
+            </div>
+            <div class="st flex h-3 rounded-full overflow-hidden gap-0.5 mt-6">
+                <?php foreach ([['done', '#0aac23'], ['progress', '#38bdf8'], ['planned', '#fbb315'], ['none', '#dc3c3d']] as [$k, $c]): ?><span class="grow" style="width:0;background:<?= $c ?>" data-w="<?= $ar[$k] / $arT * 100 ?>%"></span><?php endforeach ?>
+            </div>
+            <?php if (! empty($trans['n'])): ?>
+            <div class="st grid md:grid-cols-3 gap-4 mt-8">
+                <div class="glass rounded-xl p-5"><div class="text-sm text-slate-400">เทียบรอบสำรวจ <?= esc($trans['from']) ?> → <?= esc($trans['to']) ?></div><div class="text-lg mt-1"><?= nf($trans['n']) ?> คนที่มีข้อมูลทั้ง 2 รอบ</div></div>
+                <div class="glass rounded-xl p-5"><div class="text-sm text-slate-400">ระดับดีขึ้น</div><div class="text-3xl font-semibold num mt-1" style="color:#0aac23">▲ <?= nf($trans['improved']) ?> <span class="text-base text-slate-400">คน</span></div></div>
+                <div class="glass rounded-xl p-5"><div class="text-sm text-slate-400">ระดับแย่ลง</div><div class="text-3xl font-semibold num mt-1" style="color:#dc3c3d">▼ <?= nf($trans['worsened']) ?> <span class="text-base text-slate-400">คน</span></div></div>
+            </div>
+            <?php if ($impact['assisted']['n'] && $impact['not']['n']): ?>
+                <p class="st text-slate-300 mt-5">ผลของการช่วยเหลือ: กลุ่มวิกฤตที่ได้รับความช่วยเหลือพ้นภาวะวิกฤต <b class="gold-text num"><?= nf($impact['assisted']['rate'], 1) ?>%</b> เทียบกับ <b class="num"><?= nf($impact['not']['rate'], 1) ?>%</b> ในกลุ่มที่ยังไม่ได้รับ</p>
+            <?php endif ?>
+            <?php else: ?>
+                <p class="st text-sm text-slate-500 mt-6">การเปรียบเทียบระหว่างรอบสำรวจจะแสดงเมื่อมีข้อมูลการสำรวจซ้ำอย่างน้อย 2 รอบ</p>
+            <?php endif ?>
+        </div>
+    </section>
+
+    <!-- 8 budget -->
     <section class="slide">
         <div class="w-full max-w-6xl grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-10 items-center">
             <div>
-                <div class="st eyebrow">05 · งบประมาณบูรณาการ</div>
+                <div class="st eyebrow">07 · งบประมาณบูรณาการ</div>
                 <h2 class="st text-3xl sm:text-5xl font-semibold mt-3">เบิกจ่ายแล้ว</h2>
                 <div class="st big num gold-text mt-2"><span data-count="<?= $s['budget']['rate'] ?>" data-dec="1">0</span>%</div>
                 <p class="st text-lg text-slate-300 mt-3"><?= mthb($s['budget']['disbursed']) ?> จาก <?= mthb($s['budget']['allocated']) ?> ล้านบาท · <?= count($s['projects']) ?> โครงการ</p>
@@ -190,7 +259,7 @@ $recs = [
     <!-- 7 KPI -->
     <section class="slide">
         <div class="w-full max-w-6xl">
-            <div class="st eyebrow">06 · ตัวชี้วัดยุทธศาสตร์</div>
+            <div class="st eyebrow">08 · ตัวชี้วัดยุทธศาสตร์</div>
             <h2 class="st text-3xl sm:text-5xl font-semibold mt-3">ความก้าวหน้าสู่เป้าหมาย ศอ.บต.</h2>
             <div class="st mt-10 grid sm:grid-cols-3 kpi-grid gap-4" style="--n:<?= max(1, count($s['kpis'])) ?>">
                 <?php foreach ($s['kpis'] as $k): $r = 44; $c = 2 * M_PI * $r; $v = (float) $k['current_sample_value']; ?>
@@ -213,7 +282,7 @@ $recs = [
     <!-- 8 recommendations -->
     <section class="slide">
         <div class="w-full max-w-6xl">
-            <div class="st eyebrow">07 · ข้อเสนอเพื่อการตัดสินใจ</div>
+            <div class="st eyebrow">09 · ข้อเสนอเพื่อการตัดสินใจ</div>
             <h2 class="st text-3xl sm:text-5xl font-semibold mt-3">4 การสั่งการเร่งด่วน</h2>
             <div class="st grid md:grid-cols-2 gap-4 mt-10">
                 <?php foreach ($recs as $i => [$h, $d, $who]): ?>
@@ -223,7 +292,27 @@ $recs = [
                     </div>
                 <?php endforeach ?>
             </div>
-            <div class="st mt-10 text-center"><a href="<?= site_url('/') ?>" class="btn-gold !px-8 !py-3 text-base">เปิด War-Room Dashboard</a></div>
+        </div>
+    </section>
+
+    <!-- 11 system -->
+    <section class="slide">
+        <div class="w-full max-w-6xl">
+            <div class="st eyebrow">10 · ระบบพร้อมใช้งาน</div>
+            <h2 class="st text-3xl sm:text-5xl font-semibold mt-3">ข้อมูลเดียวกัน ใช้ได้ทุกระดับ</h2>
+            <div class="st grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-10">
+                <?php foreach ([
+                    ['สำรวจภาคสนามแบบออฟไลน์', 'กรอกได้แม้ไม่มีสัญญาณ ระบบตรวจความถูกต้องก่อนบันทึก แล้วซิงก์เมื่อกลับมาออนไลน์ พร้อมรายงานผลรายรายการ'],
+                    ['ติดตั้งเป็นแอปบนมือถือ', 'เปิดจากไอคอนบนหน้าจอ ใช้ได้ทั้ง Android, iPhone และคอมพิวเตอร์'],
+                    ['ข้อมูลรายบุคคล–ครัวเรือน–หมู่บ้าน', 'ทะเบียน ' . nf($s['sample']) . ' คน เชื่อมโยงอาชีพ การศึกษา พลังงาน และการเข้าร่วมโครงการ'],
+                    ['รายงานพร้อมใช้', 'รายงานอาชีพรายหมู่บ้าน A4 / PDF และ Excel · รายงานผู้บริหารชุดนี้อัปเดตอัตโนมัติ'],
+                    ['ปรับการแสดงผลตามบทบาท', 'ผู้บริหาร นักวิเคราะห์ เจ้าหน้าที่ภาคสนาม เห็นข้อมูลที่ต้องใช้ ดูตัวอย่างก่อนบันทึกได้'],
+                    ['ตรวจสอบย้อนหลังได้', 'บันทึกประวัติการแก้ไข ใครแก้อะไร เมื่อไร คืนค่าเดิมได้ และคุ้มครองข้อมูลตาม PDPA'],
+                ] as $i => [$h, $d]): ?>
+                    <div class="glass rounded-xl p-5"><div class="text-royal-300 text-xs num">0<?= $i + 1 ?></div><div class="text-lg font-semibold mt-1"><?= $h ?></div><p class="text-slate-300 text-sm mt-1.5 font-body leading-relaxed"><?= esc($d) ?></p></div>
+                <?php endforeach ?>
+            </div>
+            <div class="st mt-10 text-center"><a href="<?= site_url('/') ?>" class="btn-gold !px-8 !py-3 text-base">เปิดแดชบอร์ดสถานการณ์</a></div>
         </div>
     </section>
 </main>

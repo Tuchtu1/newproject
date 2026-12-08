@@ -91,6 +91,8 @@ class Branding
 
         // ---- ส่วน/คอลัมน์/ช่องข้อมูลที่ผู้ดูแลซ่อน (DisplayPrefs) — JSON array ของคีย์ ----
         'display_hidden'     => '[]',
+        // ---- ชุดการแสดงผลเฉพาะบทบาท {role: [keys]} (บทบาทที่ไม่มี = ใช้ display_hidden) ----
+        'display_roles'      => '{}',
     ];
 
     /** ค่าลับ: เก็บแบบเข้ารหัส AES-256 และไม่ส่งกลับไปแสดงบนหน้าเว็บ */
@@ -129,13 +131,19 @@ class Branding
         return (string) (self::all()[$key] ?? '');
     }
 
-    public static function save(array $values): void
+    /** บันทึกค่า · เก็บประวัติการแก้ไขทุกค่าที่เปลี่ยน (ChangeLog) · $restoredFrom = มาจากการคืนค่ารายการประวัติ */
+    public static function save(array $values, ?int $restoredFrom = null): void
     {
         $db  = db_connect();
         $uid = session('user')['id'] ?? null;
+        $cur = self::all();
         foreach ($values as $k => $v) {
             if (! array_key_exists($k, self::DEFAULTS)) {
                 continue;
+            }
+            if ((string) ($cur[$k] ?? '') !== (string) $v) {
+                $secret = in_array($k, self::SECRETS, true);
+                ChangeLog::record('settings', $k, $secret ? '(ค่าลับ)' : (string) ($cur[$k] ?? ''), $secret ? '(ค่าลับ · เปลี่ยนแล้ว)' : (string) $v, ChangeLog::settingLabel($k), $restoredFrom);
             }
             $db->query('INSERT INTO app_settings (setting_key, setting_value, updated_by) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by = VALUES(updated_by)', [$k, (string) $v, $uid]);
         }

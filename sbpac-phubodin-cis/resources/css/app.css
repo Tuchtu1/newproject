@@ -871,7 +871,7 @@ body:has(.savebar) #to-top { bottom: calc(9rem + env(safe-area-inset-bottom)); }
 }
 
 /* ส่วน/คอลัมน์ที่ผู้ดูแลซ่อน (ตั้งค่า → การแสดงผล) — นอก @layer เพื่อชนะคลาส display ทุกตัว */
-[data-off], [data-auto-off] { display: none !important; }
+[data-off], [data-auto-off], [data-install][hidden] { display: none !important; }
 .admin-hidden-note { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; padding: .5rem .85rem; border-radius: var(--r-md);
   border: 1px dashed var(--border-strong); background: var(--surface-2); color: var(--text-2); font-size: 12.5px; }
 .admin-hidden-note[hidden] { display: none; }
@@ -908,3 +908,24 @@ html.navigating #nav-progress { animation: np-run 9s cubic-bezier(.08,.75,.2,1) 
 [data-motion="off"].navigating #nav-progress { width: 60% !important; }
 @media (prefers-reduced-motion: reduce) { .pl-logo, .pl-bar span { animation: none; } .pl-bar span { width: 100%; } }
 @media print { #page-loader, #nav-progress { display: none !important; } }
+
+/* ---------- หน้าต่างวิธีติดตั้งแอป (App.installHelp) ---------- */
+#install-help { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 1rem; }
+#install-help .ih-back { position: absolute; inset: 0; background: rgba(0, 0, 0, .45); }
+#install-help .ih-card { position: relative; width: min(30rem, 100%); max-height: calc(100dvh - 2rem); overflow: auto; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-lg, 12px); box-shadow: var(--shadow-lg); }
+#install-help .ih-head { display: flex; gap: .75rem; align-items: center; padding: 1rem 1rem .75rem; border-bottom: 1px solid var(--border); }
+#install-help .ih-head img { width: 44px; height: 44px; border-radius: 10px; }
+#install-help .ih-head > div { flex: 1; min-width: 0; }
+#install-help .ih-title { font-weight: 600; font-size: 1.05rem; }
+#install-help .ih-sub { font-size: .75rem; color: var(--text-3); }
+#install-help .ih-x { width: 2rem; height: 2rem; border-radius: 8px; color: var(--text-2); }
+#install-help .ih-x:hover { background: var(--surface-2); }
+#install-help .ih-body { padding: .75rem 1rem; display: grid; gap: .5rem; }
+#install-help .ih-sec { border: 1px solid var(--border); border-radius: 10px; padding: .6rem .8rem; }
+#install-help .ih-sec[open] { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+#install-help summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+#install-help .ih-tag { font-size: .7rem; font-weight: 500; padding: .05rem .45rem; border-radius: 999px; background: var(--accent); color: #fff; margin-left: .25rem; }
+#install-help ol { margin: .5rem 0 .1rem; padding-left: 1.35rem; list-style: decimal; font-size: .875rem; display: grid; gap: .35rem; line-height: 1.55; }
+#install-help .ih-k { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; padding: 0 .3rem; border: 1px solid var(--border-strong); border-radius: 6px; font-size: .8rem; background: var(--surface-2); }
+#install-help .ih-note { font-size: .72rem; color: var(--text-3); margin-top: .25rem; }
+#install-help .ih-foot { padding: .75rem 1rem 1rem; display: flex; justify-content: flex-end; }

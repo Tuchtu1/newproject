@@ -23,6 +23,10 @@ $roleTxt = esc(role_label($user['role'] ?? '')) . (isset($user['assigned_moo']) 
     <meta name="csrf-hash" content="<?= csrf_hash() ?>">
     <title><?= esc($title ?? 'ระบบสารสนเทศ') ?> · <?= esc(brand('site_short')) ?></title>
     <link rel="manifest" href="<?= site_url('manifest.json') ?>">
+    <link rel="apple-touch-icon" href="<?= site_url('app-icon/180') ?>">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="<?= esc(mb_substr(brand('site_short'), 0, 24), 'attr') ?>">
     <link rel="icon" href="<?= brand_logo() ?>" type="image/svg+xml">
     <link rel="stylesheet" href="<?= base_url('assets/vendor/fonts/fonts.css') ?>?v=<?= @filemtime(FCPATH . 'assets/vendor/fonts/fonts.css') ?>">
     <?= $this->renderSection('head') ?>
@@ -83,6 +87,7 @@ $roleTxt = esc(role_label($user['role'] ?? '')) . (isset($user['assigned_moo']) 
             </a>
             <a href="<?= site_url('logout') ?>" title="ออกจากระบบ" class="hidden lg:grid [.rail_&]:lg:hidden place-items-center w-8 h-8 rounded-md muted hover:bg-[var(--surface-2)]"><?= icon('logout', 'w-4 h-4') ?></a>
         </div>
+        <button type="button" data-install hidden onclick="App.install()" class="flex w-full mt-1 items-center justify-center lg:justify-start [.rail_&]:lg:justify-center gap-2 text-[12px] font-medium py-2 px-2 rounded-md hover:bg-[var(--surface-2)]" style="color:var(--brand)" title="ติดตั้งเป็นแอปบนเครื่องนี้"><?= icon('download', 'w-4 h-4') ?><span class="hidden lg:inline [.rail_&]:lg:hidden">ติดตั้งแอปบนเครื่องนี้</span></button>
         <button type="button" onclick="App.toggleRail()" class="hidden lg:flex w-full mt-1 items-center justify-center gap-2 text-[11px] muted hover:text-[var(--text)] py-1.5 rounded-md hover:bg-[var(--surface-2)]">
             <span class="<?= $isRight ? 'rotate-180 [.rail_&]:rotate-0' : '[.rail_&]:rotate-180' ?> transition"><?= icon('chevrons', 'w-4 h-4') ?></span>
             <span class="[.rail_&]:hidden">ย่อเมนู</span>
@@ -101,6 +106,7 @@ $roleTxt = esc(role_label($user['role'] ?? '')) . (isset($user['assigned_moo']) 
         <div class="text-[10.5px] muted truncate"><?= esc(brand('site_short')) ?></div>
     </div>
     <span class="net-pill text-[10px] px-2 py-0.5 rounded-md border hairline">●</span>
+    <button type="button" data-install hidden onclick="App.install()" class="btn-gold !min-h-0 !h-9 !px-2.5 !text-xs !gap-1 shrink-0" title="ติดตั้งเป็นแอปบนเครื่องนี้"><?= icon('download', 'w-4 h-4') ?>ติดตั้ง</button>
     <button @click="$dispatch('open-theme')" class="tp-open btn-icon !w-10 !h-10 !border-0" aria-label="ปรับแต่งหน้าตา สีและธีม"><?= icon('palette', 'w-5 h-5') ?></button>
     <button onclick="App.toggleTheme()" class="tp-alt btn-icon !w-10 !h-10 !border-0" aria-label="สลับโหมดสว่าง/มืด"><span class="dark:hidden"><?= icon('moon', 'w-[18px] h-[18px]') ?></span><span class="hidden dark:block"><?= icon('sun', 'w-[18px] h-[18px]') ?></span></button>
 </header>
@@ -168,6 +174,7 @@ $roleTxt = esc(role_label($user['role'] ?? '')) . (isset($user['assigned_moo']) 
         <div class="flex-1"></div>
         <div class="hidden 2xl:flex items-center gap-2 text-xs muted px-2 h-10"><?= icon('clock', 'w-4 h-4') ?><span id="live-clock" class="num">--</span></div>
         <span class="net-pill hidden xl:inline-flex items-center gap-1.5 text-xs px-2.5 h-10 rounded-lg border hairline" style="background:var(--surface)">●</span>
+        <button type="button" data-install hidden onclick="App.install()" class="btn-gold" title="ติดตั้งเป็นแอปบนเครื่องนี้"><?= icon('download', 'w-4 h-4') ?>ติดตั้งแอป</button>
         <button onclick="App.toggleTheme()" class="btn-icon" title="สลับโหมดสว่าง/มืด"><span class="dark:hidden"><?= icon('moon', 'w-[18px] h-[18px]') ?></span><span class="hidden dark:block"><?= icon('sun', 'w-[18px] h-[18px]') ?></span></button>
         <button @click="$dispatch('open-theme')" class="tp-open btn-icon" title="ปรับแต่งหน้าตา (สี / ธีม)" aria-label="ปรับแต่งหน้าตา"><?= icon('palette', 'w-[18px] h-[18px]') ?></button>
         <button onclick="App.toggleWarRoom()" class="btn-icon hidden lg:grid" title="โหมดเต็มจอ"><?= icon('expand', 'w-[18px] h-[18px]') ?></button>
@@ -177,6 +184,7 @@ $roleTxt = esc(role_label($user['role'] ?? '')) . (isset($user['assigned_moo']) 
                 <div class="px-3 py-2 border-b hairline mb-1"><div class="text-sm font-medium truncate"><?= esc($user['full_name'] ?? '') ?></div><div class="text-[11px] muted truncate"><?= $roleTxt ?></div></div>
                 <a href="<?= site_url('briefing') ?>" class="nav-link"><?= icon('presentation', 'w-[18px] h-[18px]') ?>โหมดนำเสนอ</a>
                 <a href="<?= site_url('profile') ?>" class="nav-link"><?= icon('id', 'w-[18px] h-[18px]') ?>บัญชีของฉัน</a>
+                <button type="button" data-install hidden onclick="App.install()" class="nav-link w-full"><?= icon('download', 'w-[18px] h-[18px]') ?>ติดตั้งแอปบนเครื่องนี้</button>
                 <a href="<?= site_url('logout') ?>" class="nav-link"><?= icon('logout', 'w-[18px] h-[18px]') ?>ออกจากระบบ</a>
             </div>
         </div>
@@ -198,6 +206,7 @@ $roleTxt = esc(role_label($user['role'] ?? '')) . (isset($user['assigned_moo']) 
             <?= icon('clock', 'w-4 h-4') ?><span id="live-clock" class="num">--</span>
         </div>
         <span class="net-pill hidden sm:inline-flex items-center gap-1.5 text-xs px-2.5 h-10 rounded-lg border hairline" style="background:var(--surface)">●</span>
+        <button type="button" data-install hidden onclick="App.install()" class="btn-gold" title="ติดตั้งเป็นแอปบนเครื่องนี้"><?= icon('download', 'w-4 h-4') ?>ติดตั้งแอป</button>
         <button onclick="App.toggleTheme()" class="btn-icon" title="สลับโหมดสว่าง/มืด">
             <span class="dark:hidden"><?= icon('moon', 'w-[18px] h-[18px]') ?></span><span class="hidden dark:block"><?= icon('sun', 'w-[18px] h-[18px]') ?></span>
         </button>
@@ -215,8 +224,15 @@ $roleTxt = esc(role_label($user['role'] ?? '')) . (isset($user['assigned_moo']) 
                 <a href="<?= site_url('settings/access') ?>" class="underline ml-auto">เปิดระบบ</a>
             </div>
         <?php endif ?>
+        <?php if ($dpPrev = \App\Libraries\DisplayPrefs::preview()): ?>
+            <div class="mb-4 rounded-lg border px-4 py-2.5 text-sm flex flex-wrap items-center gap-x-3 gap-y-1" style="border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))" role="status">
+                <?= icon('eye', 'w-4 h-4 shrink-0') ?>
+                <span><b>โหมดดูตัวอย่าง — ยังไม่บันทึก</b> · มุมมองของ <?= esc($dpPrev['role'] !== '' ? (\App\Libraries\NavMenu::ROLES[$dpPrev['role']] ?? $dpPrev['role']) : 'ทุกบทบาท (ชุดหลัก)') ?> · ซ่อน <?= count($dpPrev['keys']) ?> รายการ · ผู้ใช้คนอื่นยังเห็นแบบเดิม</span>
+                <button type="button" onclick="window.close()" class="underline ml-auto">ปิดแท็บนี้ แล้วกลับไปกดบันทึก</button>
+            </div>
+        <?php endif ?>
         <?php if (can('super_admin') && isset(\App\Libraries\DisplayPrefs::PAGES[$nav ?? ''])): ?>
-            <div id="admin-hidden-note" class="admin-hidden-note" hidden><?= icon('eye', 'w-4 h-4') ?><span>หน้านี้ซ่อนไว้ <b class="num"></b> รายการ (ผู้ใช้ทุกคนไม่เห็น)</span><a href="<?= site_url('settings/display') ?>#<?= esc($nav) ?>">ตั้งค่าการแสดงผล</a></div>
+            <div id="admin-hidden-note" class="admin-hidden-note" hidden><?= icon('eye', 'w-4 h-4') ?><span>หน้านี้ซ่อนไว้ <b class="num"></b> รายการ (ตามชุดการแสดงผลของบทบาทคุณ)</span><a href="<?= site_url('settings/display') ?>#<?= esc($nav) ?>">ตั้งค่าการแสดงผล</a></div>
         <?php endif ?>
         <?= $this->renderSection('content') ?>
     </main>

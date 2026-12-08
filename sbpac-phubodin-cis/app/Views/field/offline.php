@@ -30,6 +30,17 @@
         </div>
     </section>
 
+    <!-- ติดตั้งเป็นแอป -->
+    <section data-install data-install-dismiss hidden class="card card-pad flex flex-wrap items-center gap-3" style="border-color:color-mix(in srgb,var(--accent) 40%,var(--border))">
+        <img src="<?= site_url('app-icon/192') ?>" alt="" class="w-11 h-11 rounded-lg">
+        <div class="flex-1 min-w-[12rem]">
+            <div class="font-medium">ติดตั้งเป็นแอปบนมือถือเครื่องนี้</div>
+            <div class="text-xs muted">เปิดจากไอคอนบนหน้าจอได้ทันที เต็มจอ และใช้สำรวจแบบออฟไลน์ได้เหมือนเดิม</div>
+        </div>
+        <button type="button" class="btn-primary" onclick="App.install()"><?= icon('download', 'w-4 h-4') ?>ติดตั้งแอป</button>
+        <button type="button" class="chip" onclick="App.dismissInstall()">ไว้ทีหลัง</button>
+    </section>
+
     <!-- ค้นหาข้อมูลเดิม (ใช้ได้แม้ไม่มีสัญญาณ เมื่อดาวน์โหลดรายชื่อไว้แล้ว) -->
     <section class="card card-pad">
         <div class="flex flex-wrap items-end justify-between gap-2">
@@ -210,7 +221,11 @@
                 </div>
             </div>
 
-            <button class="btn-primary w-full !py-3 text-base"><?= icon('save', 'w-5 h-5') ?>บันทึกลงเครื่อง (ออฟไลน์)</button>
+            <div x-show="warns.length" x-cloak class="rounded-lg border p-3 text-sm" style="border-color:color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 8%,var(--surface))" role="status">
+                <div class="font-medium flex items-center gap-1.5" style="color:var(--warn)"><?= icon('alert', 'w-4 h-4') ?>ข้อควรตรวจ (<span x-text="warns.length"></span>) — ตรวจอีกครั้งก่อนบันทึก</div>
+                <ul class="mt-1 list-disc pl-5 space-y-0.5"><template x-for="w in warns" :key="w"><li x-text="w"></li></template></ul>
+            </div>
+            <button class="btn-primary w-full !py-3 text-base"><?= icon('save', 'w-5 h-5') ?><span x-text="m.local_uuid ? 'บันทึกแทนรายการเดิมในคิว' : 'บันทึกลงเครื่อง (ออฟไลน์)'"></span></button>
         </form>
 
         <!-- queue -->
@@ -226,7 +241,10 @@
                         <div class="min-w-0 flex-1">
                             <div class="text-sm font-medium truncate"><span x-text="q.prefix + q.first_name + ' ' + (q.last_name || '')"></span> <span x-show="q.resident_code" class="badge text-[10px]" style="background:var(--surface)" x-text="'อัปเดต ' + q.resident_code"></span></div>
                             <div class="text-[11px] muted" x-text="new Date(q.captured_at).toLocaleString('th-TH') + (q.latitude ? ' · GPS' : '') + (q.photo ? ' · มีรูปบ้าน' : '')"></div>
+                            <div x-show="failOf(q)" class="text-[11px] mt-0.5" style="color:var(--crit)" x-text="failOf(q) ? '✕ ซิงก์ไม่ผ่าน: ' + errText(failOf(q)) : ''"></div>
+                            <div x-show="!failOf(q) && checks(q).length" class="text-[11px] mt-0.5" style="color:var(--warn)" x-text="'⚠ ' + checks(q).join(' · ')"></div>
                         </div>
+                        <button @click="editQueued(q)" class="muted hover:text-[var(--accent)]" title="แก้ไขรายการนี้"><?= icon('pencil', 'w-4 h-4') ?></button>
                         <button @click="remove(q.local_uuid)" class="muted hover:text-red-500" title="ลบ"><?= icon('x', 'w-4 h-4') ?></button>
                     </div>
                 </template>
@@ -235,6 +253,34 @@
                 </div>
             </div>
             <div x-show="last" x-cloak class="mt-4 rounded-xl p-3 text-sm bg-forest-500/10 text-forest-700 dark:text-forest-400" x-text="last"></div>
+            <div x-show="report" x-cloak class="mt-4 rounded-xl border hairline p-3 text-sm" role="status" aria-live="polite">
+                <template x-if="report">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-semibold">ผลการซิงก์ล่าสุด</span>
+                            <span class="text-[11px] muted" x-text="report.at.toLocaleString('th-TH')"></span>
+                        </div>
+                        <div x-show="report.error" class="mt-2" style="color:var(--crit)" x-text="'ซิงก์ไม่สำเร็จ: ' + report.error + ' — ข้อมูลยังอยู่ในเครื่องครบ'"></div>
+                        <div x-show="!report.error" class="mt-2 grid grid-cols-2 gap-1.5 text-center">
+                            <div class="rounded-lg p-2" style="background:color-mix(in srgb,var(--ok,#0aac23) 10%,transparent)"><div class="text-lg font-semibold num" style="color:var(--ok,#0aac23)" x-text="report.ok.length"></div><div class="text-[11px] muted">สำเร็จ<span x-show="report.updated" x-text="' (แก้ไขเดิม ' + report.updated + ')'"></span></div></div>
+                            <div class="rounded-lg p-2" :style="report.failed.length ? 'background:color-mix(in srgb,var(--crit) 10%,transparent)' : 'background:var(--surface-2)'"><div class="text-lg font-semibold num" :style="report.failed.length && 'color:var(--crit)'" x-text="report.failed.length"></div><div class="text-[11px] muted">ไม่สำเร็จ (ยังอยู่ในคิว)</div></div>
+                        </div>
+                        <div x-show="report.failed.length" class="mt-2">
+                            <div class="text-xs font-medium" style="color:var(--crit)">สาเหตุที่ไม่สำเร็จ — กดแก้ไขที่รายการในคิว แล้วซิงก์ใหม่</div>
+                            <ul class="mt-1 space-y-1 text-xs"><template x-for="f in report.failed" :key="f.local_uuid"><li><b x-text="f.name"></b>: <span x-text="errText(f)"></span></li></template></ul>
+                        </div>
+                        <div x-show="report.ok.length" class="mt-2 text-xs">
+                            <div class="font-medium">บันทึกเข้าฐานข้อมูลแล้ว</div>
+                            <div class="muted mt-0.5" x-text="report.ok.map((x) => x.name.trim() + ' → ' + x.code).join(' · ')"></div>
+                        </div>
+                        <div x-show="report.pics" class="mt-1 text-xs muted" x-text="'อัปโหลดรูปบ้าน ' + report.pics + ' รูป'"></div>
+                        <div x-show="report.dups.length" class="mt-2 text-xs" style="color:var(--warn)">
+                            <div class="font-medium">อาจซ้ำกับข้อมูลเดิม (นักวิเคราะห์จะตรวจในหน้าคุณภาพข้อมูล)</div>
+                            <template x-for="d in report.dups" :key="d.code"><div x-text="d.name.trim() + ' (' + d.code + ') ≈ ' + d.possible_duplicates.map((p) => p.code + (p.match && p.match !== 'exact' ? ' (' + p.why + ')' : '')).join(', ')"></div></template>
+                        </div>
+                    </div>
+                </template>
+            </div>
             <p class="mt-4 text-[11px] muted leading-relaxed">ข้อมูลที่ซิงก์แล้วจะเข้าสู่สถานะ “ซิงก์จากโหมดออฟไลน์” และรอนักวิเคราะห์/หัวหน้างานอนุมัติก่อนขึ้น Dashboard ผู้บริหาร</p>
         </aside>
     </div>
@@ -252,6 +298,40 @@ function fieldMode() {
     const FIELDS = ['subvillage_id', 'prefix', 'first_name', 'last_name', 'house_no', 'gender', 'age', 'legal_card_type', 'occupation', 'health_right', 'chronic_disease', 'vulnerability_group',
         'electricity_source', 'water_source', 'road_access', 'telecom_signal', 'monthly_income_thb', 'primary_urgent_need', 'latitude', 'longitude', 'consent_status'];
     let hc = null; // แคชรายการบ้าน (ไม่ต้อง reactive)
+    const LABEL = { subvillage_id: 'กลุ่มบ้าน', prefix: 'คำนำหน้า', first_name: 'ชื่อ', last_name: 'นามสกุล', house_no: 'บ้านเลขที่', gender: 'เพศ', age: 'อายุ',
+        legal_card_type: 'เอกสารทะเบียนราษฎร', occupation: 'กลุ่มอาชีพมาตรฐาน', health_right: 'สิทธิการรักษา', chronic_disease: 'โรคประจำตัว', vulnerability_group: 'กลุ่มเปราะบาง',
+        electricity_source: 'แหล่งไฟฟ้า', water_source: 'แหล่งน้ำ', road_access: 'การสัญจร', telecom_signal: 'สัญญาณสื่อสาร', monthly_income_thb: 'รายได้ต่อเดือน',
+        primary_urgent_need: 'ความต้องการเร่งด่วน', latitude: 'พิกัด', longitude: 'พิกัด', consent_status: 'ความยินยอม PDPA', _auth: 'สิทธิ์', _dup: 'ข้อมูลซ้ำ' };
+    // ตรวจความสอดคล้องของข้อมูล (เตือน ไม่บังคับ) — ใช้ทั้งตอนกรอก ตอนบันทึก และก่อนซิงก์
+    const checks = (m) => {
+        const w = [], age = m.age === '' || m.age === null || m.age === undefined ? null : +m.age;
+        const occ = m.occ_rows || [], NW = 'ไม่ได้ประกอบอาชีพ';
+        const has = (n) => occ.some((o) => o.n === n);
+        const working = occ.filter((o) => o.c && o.c !== NW);
+        if (m.prefix && m.gender) {
+            if (['นาย', 'ด.ช.'].includes(m.prefix) && m.gender !== 'ชาย') w.push('คำนำหน้า “' + m.prefix + '” แต่เลือกเพศ' + m.gender);
+            if (['นาง', 'น.ส.', 'ด.ญ.'].includes(m.prefix) && m.gender !== 'หญิง') w.push('คำนำหน้า “' + m.prefix + '” แต่เลือกเพศ' + m.gender);
+        }
+        if (age !== null) {
+            if (age < 0 || age > 120) w.push('อายุ ' + age + ' ปี ไม่อยู่ในช่วง 0–120');
+            if (['ด.ช.', 'ด.ญ.'].includes(m.prefix) && age >= 15) w.push('คำนำหน้า ' + m.prefix + ' แต่อายุ ' + age + ' ปี (เด็กควรอายุต่ำกว่า 15)');
+            if (['นาย', 'นาง', 'น.ส.'].includes(m.prefix) && age < 15) w.push('คำนำหน้า ' + m.prefix + ' แต่อายุ ' + age + ' ปี (ควรเป็น ด.ช./ด.ญ.)');
+            if (age < 15 && working.length) w.push('อายุ ' + age + ' ปี แต่มีอาชีพ “' + working.map((o) => o.n).join(', ') + '”');
+            if (age >= 7 && has('เด็กเล็ก (ยังไม่ถึงวัยเรียน)')) w.push('อาชีพ “เด็กเล็ก (ยังไม่ถึงวัยเรียน)” แต่อายุ ' + age + ' ปี');
+            if (age < 3 && has('นักเรียน/นักศึกษา')) w.push('อายุ ' + age + ' ปี แต่อาชีพ “นักเรียน/นักศึกษา”');
+            if (age > 30 && has('นักเรียน/นักศึกษา')) w.push('อาชีพ “นักเรียน/นักศึกษา” แต่อายุ ' + age + ' ปี');
+            if (age < 60 && has('ผู้สูงอายุ (ไม่ได้ทำงาน)')) w.push('อาชีพ “ผู้สูงอายุ (ไม่ได้ทำงาน)” แต่อายุ ' + age + ' ปี');
+            if (age < 60 && /ผู้สูงอายุ/.test(m.vulnerability_group || '')) w.push('กลุ่มเปราะบาง “' + m.vulnerability_group + '” แต่อายุ ' + age + ' ปี');
+            if (age < 15 && +m.monthly_income_thb > 5000) w.push('อายุ ' + age + ' ปี แต่รายได้ ' + App.nf(+m.monthly_income_thb) + ' บาท/เดือน');
+            if (m.vulnerability_group === 'หญิงตั้งครรภ์/หลังคลอด' && (m.gender === 'ชาย' || age < 12 || age > 55)) w.push('กลุ่ม “หญิงตั้งครรภ์/หลังคลอด” ไม่สอดคล้องกับเพศ/อายุ');
+        }
+        if (+m.monthly_income_thb > 100000) w.push('รายได้ ' + App.nf(+m.monthly_income_thb) + ' บาท/เดือน สูงผิดปกติ (พิมพ์เลขเกินหรือไม่)');
+        if (occ.length > 1 && occ.some((o) => o.c === NW) && working.length) w.push('เลือก “ไม่ได้ประกอบอาชีพ” พร้อมกับอาชีพอื่น');
+        if (!String(m.house_no || '').trim()) w.push('ยังไม่ระบุบ้านเลขที่');
+        return w;
+    };
+    const FAIL_KEY = 'sync-fail';
+    const loadFail = () => { try { return JSON.parse(localStorage.getItem(FAIL_KEY) || '{}'); } catch (e) { return {}; } };
     return {
         blank, formKey: 0, roster: [], rosterAt: null, rosterBusy: false, q: '', sel: null, houseNew: false,
         // บ้านในกลุ่มบ้านที่เลือก (จากรายชื่อที่โหลดเก็บไว้ในเครื่อง ใช้ได้แม้ออฟไลน์)
@@ -333,7 +413,18 @@ function fieldMode() {
             App.toast('ดึงข้อมูล ' + r.sample_code + ' ลงแบบฟอร์มแล้ว — แก้ไขแล้วกดบันทึก', 'success');
         },
         nf: (n) => App.nf(n),
-        m: blank(), queue: [], online: navigator.onLine, syncing: false, locating: false, acc: null, last: '',
+        m: blank(), queue: [], online: navigator.onLine, syncing: false, locating: false, acc: null, last: '', report: null, fail: loadFail(),
+        checks, LABEL,
+        get warns() { return checks(this.m); },
+        failOf(q) { return this.fail[q.local_uuid] || null; },
+        errText(f) { return Object.entries(f.errors || {}).map(([k, v]) => (LABEL[k] || k) + ': ' + v).join(' · '); },
+        // แก้ไขรายการในคิว (บันทึกทับรายการเดิม ไม่สร้างซ้ำ)
+        editQueued(q) {
+            this.m = Object.assign(blank(), JSON.parse(JSON.stringify(q)));
+            this.formKey++; this.houseNew = !this.houses.some((h) => h.no === this.m.house_no);
+            this.$nextTick(() => this.$refs.form.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+            App.toast('เปิดรายการในคิวมาแก้ไข — กดบันทึกเพื่อแทนที่รายการเดิม', 'info');
+        },
         get sc() { return scoreOffline(this.m); },
         tcOf: (t) => ({ red: '#dc3c3d', yellow: '#d28e05', green: '#0aac23' }[t] || (/^แดง/.test(t || '') ? '#dc3c3d' : /^เหลือง/.test(t || '') ? '#d28e05' : '#0aac23')),
         tc() { return this.tcOf(this.sc.tier); },
@@ -351,9 +442,14 @@ function fieldMode() {
             if (!this.m.gender) return App.toast('กรุณาเลือกเพศ', 'error');
             if (!this.m.occ_rows || !this.m.occ_rows.length) return App.toast('กรุณาเลือกประเภทอาชีพและอาชีพอย่างน้อย 1 รายการ', 'error');
             if (!this.m.consent_status) return App.toast('กรุณาบันทึกผลการขอความยินยอม PDPA', 'error');
+            if (this.m.age === '' || this.m.age === null || +this.m.age < 0 || +this.m.age > 120) return App.toast('กรุณากรอกอายุ 0–120 ปี', 'error');
+            const w = checks(this.m);
+            if (w.length && !confirm('พบข้อควรตรวจ ' + w.length + ' ข้อ:\n• ' + w.join('\n• ') + '\n\nข้อมูลถูกต้องแล้ว บันทึกต่อหรือไม่?')) return;
             const same = !this.m.resident_code && this.queue.find((q) => q.first_name.trim() === this.m.first_name.trim() && (q.last_name || '').trim() === (this.m.last_name || '').trim() && q.subvillage_id == this.m.subvillage_id);
             if (same && !confirm('มีชื่อนี้ในคิวของเครื่องนี้แล้ว (บันทึกเมื่อ ' + new Date(same.captured_at).toLocaleString('th-TH') + ') — บันทึกซ้ำหรือไม่?')) return;
+            const editing = this.m.local_uuid;
             await saveSurveyOffline(JSON.parse(JSON.stringify(this.m)));
+            if (editing && this.fail[editing]) { delete this.fail[editing]; localStorage.setItem(FAIL_KEY, JSON.stringify(this.fail)); }
             App.toast('บันทึกลงเครื่องแล้ว — คะแนน ' + this.sc.score, 'success');
             const keep = this.m.subvillage_id;
             const keepHouse = this.houseNew ? '' : this.m.house_no;
@@ -370,16 +466,27 @@ function fieldMode() {
         },
         async remove(id) { if (confirm('ลบรายการนี้ออกจากเครื่อง?')) { await deleteOffline([id]); await this.refresh(); } },
         async sync() {
+            // เตือนก่อนซิงก์: รายการที่มีข้อควรตรวจ
+            const flagged = this.queue.map((q) => [q, checks(q)]).filter(([, w]) => w.length);
+            if (flagged.length && !confirm('มี ' + flagged.length + ' รายการที่มีข้อควรตรวจ:\n' + flagged.slice(0, 8).map(([q, w]) => '• ' + q.first_name + ' ' + (q.last_name || '') + ': ' + w[0] + (w.length > 1 ? ' (+' + (w.length - 1) + ')' : '')).join('\n') + (flagged.length > 8 ? '\n…' : '') + '\n\nซิงก์ทั้งหมดเลยหรือไม่? (กด “ยกเลิก” เพื่อกลับไปแก้ก่อน)')) return;
             this.syncing = true;
+            const names = Object.fromEntries(this.queue.map((q) => [q.local_uuid, (q.prefix || '') + q.first_name + ' ' + (q.last_name || '')]));
             try {
                 const r = await syncOfflineQueueToServer();
                 if (r.synced) this.loadOnline(false);
-                const dups = (r.records || []).filter((x) => x.possible_duplicates && x.possible_duplicates.length);
-                const pics = (r.records || []).filter((x) => x.photo).length;
-                this.last = r.message + (r.records && r.records.length ? ' → ' + r.records.map((x) => x.code).join(', ') : '') + (pics ? ' · อัปโหลดรูปบ้าน ' + pics + ' รูป' : '')
-                    + (dups.length ? ' · ⚠ อาจซ้ำกับข้อมูลเดิม: ' + dups.map((x) => x.code + ' ≈ ' + x.possible_duplicates.map((d) => d.code + (d.match && d.match !== 'exact' ? ' (' + d.why + ')' : '')).join('/')).join(', ') + ' (นักวิเคราะห์จะตรวจในหน้าคุณภาพข้อมูล)' : '');
-                App.toast(r.message, r.failed && r.failed.length ? 'warn' : 'success');
-            } catch (e) { App.toast(e.message, 'error'); }
+                const ok = (r.records || []).map((x) => Object.assign({ name: names[x.local_uuid] || x.code }, x));
+                const failed = (r.failed || []).map((x) => Object.assign({ name: names[x.local_uuid] || 'ไม่ทราบชื่อ' }, x));
+                // จำรายการที่ไม่ผ่าน (แสดงในคิวจนกว่าจะแก้/ซิงก์ผ่าน)
+                const fail = {};
+                failed.forEach((x) => { if (x.local_uuid) fail[x.local_uuid] = { at: Date.now(), errors: x.errors }; });
+                this.fail = fail; localStorage.setItem(FAIL_KEY, JSON.stringify(fail));
+                this.report = { at: new Date(), ok, failed, dups: ok.filter((x) => x.possible_duplicates && x.possible_duplicates.length), pics: ok.filter((x) => x.photo).length, updated: ok.filter((x) => x.updated).length };
+                this.last = '';
+                App.toast(failed.length ? 'ซิงก์สำเร็จ ' + ok.length + ' · ไม่สำเร็จ ' + failed.length + ' รายการ — ดูสาเหตุด้านขวา' : 'ซิงก์สำเร็จ ' + ok.length + ' รายการ', failed.length ? 'warn' : 'success');
+            } catch (e) {
+                this.report = { at: new Date(), error: e.message, ok: [], failed: [], dups: [], pics: 0, updated: 0 };
+                App.toast(e.message, 'error');
+            }
             this.syncing = false;
             await this.refresh();
         },

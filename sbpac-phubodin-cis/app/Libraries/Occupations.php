@@ -151,8 +151,9 @@ class Occupations
      * รับเฉพาะประเภทที่อยู่ในรายการ · ชื่ออาชีพนอกรายการ = “อื่น ๆ” (ตัดเหลือ 100 ตัวอักษร)
      * คืน [รายการที่บันทึก, กลุ่มอาชีพมาตรฐานใหม่หรือ null]
      */
-    public static function sync(int $residentId, array $rows, int $main = 0): array
+    public static function sync(int $residentId, array $rows, int $main = 0, ?int $restoredFrom = null): array
     {
+        $before = self::of($residentId);
         $clean = [];
         foreach (array_values($rows) as $i => $r) {
             $cat  = (string) ($r['c'] ?? '');
@@ -178,6 +179,13 @@ class Occupations
             $db->table('sample_residents')->where('id', $residentId)->update(['occupation' => $broad]);
         }
         $db->transComplete();
+        // ประวัติการแก้ไข (เทียบรายการก่อน/หลัง)
+        $sig = static fn ($l) => json_encode(array_map(static fn ($r) => [$r['c'], $r['n'], (bool) $r['m']], $l), JSON_UNESCAPED_UNICODE);
+        if ($sig($before) !== $sig($clean)) {
+            $who = $db->table('sample_residents')->select('sample_code, prefix, first_name, last_name')->where('id', $residentId)->get()->getRowArray();
+            ChangeLog::record('occupation', (string) $residentId, json_encode($before, JSON_UNESCAPED_UNICODE), json_encode($clean, JSON_UNESCAPED_UNICODE),
+                $who ? trim($who['sample_code'] . ' ' . $who['prefix'] . $who['first_name'] . ' ' . $who['last_name']) : null, $restoredFrom);
+        }
 
         return [$clean, $broad];
     }

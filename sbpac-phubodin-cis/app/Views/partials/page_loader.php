@@ -28,7 +28,8 @@ $plText = $plText ?? 'กำลังโหลดข้อมูล';
     // ส่งฟอร์มแบบเปลี่ยนหน้า (ฟอร์มที่ใช้ JS ส่งเองจะถูก preventDefault ไปก่อนแล้ว จึงไม่แสดง)
     document.addEventListener('submit', function (e) {
         var f = e.target;
-        if (e.defaultPrevented || f.hasAttribute('data-no-loader') || (f.target && f.target !== '_self')) return;
+        var st = e.submitter && e.submitter.getAttribute('formtarget');
+        if (e.defaultPrevented || f.hasAttribute('data-no-loader') || (f.target && f.target !== '_self') || (st && st !== '_self')) return;
         if (/export|csv|print|download|\.(pdf|xlsx?|zip)$/i.test(f.getAttribute('action') || '')) return;
         window.PageLoader.show(f.dataset.loaderText || ((f.getAttribute('method') || 'get').toLowerCase() === 'post' ? 'กำลังบันทึก' : 'กำลังโหลดข้อมูล'));
     });

@@ -51,15 +51,60 @@ class DisplayPrefs
 
     private static ?array $hidden = null;
 
-    /** คีย์ที่ซ่อนอยู่ (เป็น set: key => true) */
+    /**
+     * คีย์ที่ซ่อนอยู่สำหรับผู้ใช้คนปัจจุบัน (เป็น set: key => true)
+     *  1) โหมดดูตัวอย่างของผู้ดูแล (ยังไม่บันทึก) — เฉพาะคำขอที่มี ?dp_preview=1
+     *  2) ชุดเฉพาะบทบาทของผู้ใช้ (display_roles) ถ้าผู้ดูแลตั้งไว้
+     *  3) ชุดหลักของทุกบทบาท (display_hidden)
+     */
     public static function hidden(): array
     {
         if (self::$hidden === null) {
-            $list         = json_decode(Branding::get('display_hidden') ?: '[]', true);
-            self::$hidden = array_fill_keys(is_array($list) ? array_filter($list, 'is_string') : [], true);
+            $preview = self::preview();
+            $list    = $preview !== null ? $preview['keys'] : (self::roleSets()[session('user')['role'] ?? ''] ?? self::baseList());
+            self::$hidden = array_fill_keys(array_filter($list, 'is_string'), true);
         }
 
         return self::$hidden;
+    }
+
+    /** ชุดหลัก (ทุกบทบาท) */
+    public static function baseList(): array
+    {
+        $list = json_decode(Branding::get('display_hidden') ?: '[]', true);
+
+        return is_array($list) ? array_values(array_filter($list, 'is_string')) : [];
+    }
+
+    /** ชุดเฉพาะบทบาท: role => [keys] (บทบาทที่ไม่มีในนี้ใช้ชุดหลัก) */
+    public static function roleSets(): array
+    {
+        $m = json_decode(Branding::get('display_roles') ?: '{}', true);
+        $out = [];
+        foreach (is_array($m) ? $m : [] as $r => $keys) {
+            if (isset(NavMenu::ROLES[$r]) && is_array($keys)) {
+                $out[$r] = array_values(array_filter($keys, 'is_string'));
+            }
+        }
+
+        return $out;
+    }
+
+    /** ชุดที่ใช้กับบทบาทหนึ่ง ('' = ชุดหลัก) */
+    public static function listFor(string $role): array
+    {
+        return $role !== '' ? (self::roleSets()[$role] ?? self::baseList()) : self::baseList();
+    }
+
+    /** ข้อมูลโหมดดูตัวอย่าง ['keys' => [...], 'role' => '', 'page' => ''] หรือ null */
+    public static function preview(): ?array
+    {
+        if ((session('user')['role'] ?? '') !== 'super_admin' || service('request')->getGet('dp_preview') !== '1') {
+            return null;
+        }
+        $p = session('dp_preview');
+
+        return is_array($p) && isset($p['keys']) ? $p : null;
     }
 
     public static function isHidden(string $key): bool
@@ -67,8 +112,8 @@ class DisplayPrefs
         return isset(self::hidden()[$key]);
     }
 
-    /** บันทึก: รับเฉพาะคีย์ที่มีอยู่จริงในรายการ (กันค่าแปลกปลอม) */
-    public static function save(array $keys): int
+    /** คีย์ที่ถูกต้องทั้งหมด (กันค่าแปลกปลอม) */
+    public static function clean(array $keys): array
     {
         $valid = [];
         foreach (self::catalog() as $p) {
@@ -78,7 +123,28 @@ class DisplayPrefs
         }
         $keep = array_values(array_unique(array_filter($keys, static fn ($k) => is_string($k) && isset($valid[$k]))));
         sort($keep);
-        Branding::save(['display_hidden' => json_encode($keep, JSON_UNESCAPED_UNICODE)]);
+
+        return $keep;
+    }
+
+    /**
+     * บันทึก: $role = '' → ชุดหลัก · $role = บทบาท + $own = true → ชุดเฉพาะบทบาท · $own = false → บทบาทนั้นกลับไปใช้ชุดหลัก
+     */
+    public static function save(array $keys, string $role = '', bool $own = true): int
+    {
+        $keep = self::clean($keys);
+        if ($role === '') {
+            Branding::save(['display_hidden' => json_encode($keep, JSON_UNESCAPED_UNICODE)]);
+        } elseif (isset(NavMenu::ROLES[$role])) {
+            $sets = self::roleSets();
+            if ($own) {
+                $sets[$role] = $keep;
+            } else {
+                unset($sets[$role]);
+            }
+            ksort($sets);
+            Branding::save(['display_roles' => $sets ? json_encode($sets, JSON_UNESCAPED_UNICODE) : '{}']);
+        }
         self::$hidden = null;
 
         return count($keep);

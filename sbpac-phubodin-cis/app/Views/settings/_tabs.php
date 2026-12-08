@@ -11,6 +11,7 @@ $tabs = [
     'targets'  => ['settings/targets', 'ค่าเป้าหมาย / รอบสำรวจ', 'target'],
     'ai'       => ['settings/ai', 'AI (Gemini)', 'sparkles'],
     'registry' => ['settings/registry', 'ทะเบียนราษฎร', 'link'],
+    'history'  => ['settings/history', 'ประวัติการแก้ไข', 'clock'],
 ];
 ?>
 <nav class="mb-5 flex gap-1.5 overflow-x-auto no-scrollbar rounded-lg p-1.5 surface-2 border hairline" aria-label="หมวดการตั้งค่า">

@@ -1,6 +1,6 @@
 /* Service Worker — caches the app shell so /field-offline works in no-signal zones (Moo 4–6) */
 /* v3: ไฟล์ CSS/JS แคชตาม URL เต็ม (รวม ?v=) — ไฟล์ใหม่ไม่ถูกบังด้วยของเก่าอีก */
-const VERSION = "sbpac-cis-v17";
+const VERSION = "sbpac-cis-v21";
 const SCOPE = self.registration.scope; // e.g. http://host/.../public/
 const SHELL = [
   "field-offline",

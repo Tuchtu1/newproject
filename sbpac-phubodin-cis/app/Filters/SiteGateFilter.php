@@ -25,7 +25,7 @@ class SiteGateFilter implements FilterInterface
         if ($user && $user['role'] === 'super_admin') {
             return null;
         }
-        if (in_array(trim(uri_string(), '/'), self::ALWAYS, true)) {
+        if (in_array(trim(uri_string(), '/'), self::ALWAYS, true) || str_starts_with(trim(uri_string(), '/'), 'app-icon/')) {
             return null;
         }
 

@@ -12,6 +12,8 @@
             <select x-model="f.cat" @change="f.occ = ''" class="input !w-auto" aria-label="ประเภทอาชีพ"><option value="">ทุกประเภทอาชีพ</option><template x-for="c in cats" :key="c"><option :value="c" x-text="c"></option></template></select>
             <select x-model="f.occ" class="input !w-auto max-w-[14rem]" aria-label="อาชีพ" x-show="f.cat"><option value="">ทุกอาชีพในประเภทนี้</option><template x-for="o in occsOf(f.cat)" :key="o"><option :value="o" x-text="o"></option></template></select>
             <label class="search-field !w-56"><?= icon('search', 'w-4 h-4') ?><input x-model.debounce.200ms="f.q" type="search" placeholder="ค้นหา รหัส / ชื่อ / อาชีพ" aria-label="ค้นหา"></label>
+            <a :href="'<?= site_url('occupations/report') ?>' + (f.moo ? '?moo=' + f.moo : '')" target="_blank" class="btn-ghost" title="รายงานอาชีพรายหมู่บ้าน พิมพ์เป็น PDF ได้"><?= icon('printer', 'w-4 h-4') ?>รายงาน PDF</a>
+            <a :href="'<?= site_url('occupations/report') ?>?format=csv' + (f.moo ? '&moo=' + f.moo : '')" class="btn-ghost" title="ดาวน์โหลดตารางอาชีพรายหมู่บ้าน เปิดด้วย Excel"><?= icon('download', 'w-4 h-4') ?>Excel</a>
         </div>
     </div>
 

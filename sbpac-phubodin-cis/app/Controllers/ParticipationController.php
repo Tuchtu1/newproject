@@ -54,6 +54,87 @@ class ParticipationController extends BaseController
         ]);
     }
 
+    /** สรุปอาชีพรายหมู่บ้าน: moo => [name, pop, working, cats => [cat => [main,total,male,female, occ => [name => [...]]]]] */
+    private function occReportData(?int $onlyMoo): array
+    {
+        $b = $this->residents()->select('r.id, r.gender, v.moo_no, v.village_name_th');
+        if ($onlyMoo) {
+            $b->where('v.moo_no', $onlyMoo);
+        }
+        $people = $b->get()->getResultArray();
+        $who    = array_column($people, null, 'id');
+        $out    = [];
+        foreach ($people as $p) {
+            $m = (int) $p['moo_no'];
+            $out[$m] ??= ['name' => $p['village_name_th'], 'pop' => 0, 'working' => [], 'cats' => []];
+            $out[$m]['pop']++;
+        }
+        if (! $who) {
+            return [];
+        }
+        $order = array_flip(array_keys(Occupations::tree()));
+        foreach (array_chunk(array_keys($who), 1000) as $ids) {
+            foreach (db_connect()->table('resident_occupations')->select('resident_id, category, occupation, is_main')->whereIn('resident_id', $ids)->get()->getResultArray() as $o) {
+                $p = $who[(int) $o['resident_id']];
+                $m = (int) $p['moo_no'];
+                $c = $o['category'] ?: 'ไม่ระบุประเภท';
+                $cat = &$out[$m]['cats'][$c];
+                $cat ??= ['main' => 0, 'total' => 0, 'male' => 0, 'female' => 0, 'occ' => []];
+                $oc = &$cat['occ'][$o['occupation']];
+                $oc ??= ['main' => 0, 'total' => 0, 'male' => 0, 'female' => 0];
+                foreach ([&$cat, &$oc] as &$x) {
+                    $x['total']++;
+                    $x['main'] += (int) $o['is_main'];
+                    if ($p['gender'] === 'ชาย') { $x['male']++; } elseif ($p['gender'] === 'หญิง') { $x['female']++; }
+                }
+                unset($x, $cat, $oc);
+                if ($c !== 'ไม่ได้ประกอบอาชีพ') {
+                    $out[$m]['working'][(int) $o['resident_id']] = true;
+                }
+            }
+        }
+        ksort($out);
+        foreach ($out as &$v) {
+            $v['working'] = count($v['working']);
+            uksort($v['cats'], static fn ($a, $b) => ($order[$a] ?? 99) <=> ($order[$b] ?? 99));
+            foreach ($v['cats'] as &$c) {
+                uasort($c['occ'], static fn ($a, $b) => $b['total'] <=> $a['total']);
+            }
+            unset($c);
+        }
+
+        return $out;
+    }
+
+    /** รายงานอาชีพรายหมู่บ้าน: ?moo= (ว่าง = ทุกหมู่) · ?format=csv → ไฟล์ Excel (CSV UTF-8) · อื่น ๆ → หน้าพิมพ์ A4 / PDF */
+    public function occupationReport()
+    {
+        $moo  = $this->moo() ?? ((int) $this->request->getGet('moo') ?: null);
+        $data = $this->occReportData($moo);
+        if ($this->request->getGet('format') === 'csv') {
+            Pdpa::audit('EXPORT_CSV', 'occupation-report' . ($moo ? ' moo=' . $moo : ''));
+            $fh = fopen('php://temp', 'w+');
+            fwrite($fh, "\xEF\xBB\xBF");
+            fputcsv($fh, ['หมู่ที่', 'หมู่บ้าน', 'ประเภทอาชีพ', 'อาชีพ', 'เป็นอาชีพหลัก (คน)', 'เป็นอาชีพรอง (คน)', 'รวม (คน)', 'ชาย', 'หญิง', 'ร้อยละของประชากรหมู่บ้าน']);
+            foreach ($data as $m => $v) {
+                foreach ($v['cats'] as $cn => $c) {
+                    fputcsv($fh, [$m, $v['name'], $cn, '(รวมทั้งประเภท)', $c['main'], $c['total'] - $c['main'], $c['total'], $c['male'], $c['female'], round($c['total'] / max(1, $v['pop']) * 100, 1)]);
+                    foreach ($c['occ'] as $on => $o) {
+                        fputcsv($fh, [$m, $v['name'], $cn, $on, $o['main'], $o['total'] - $o['main'], $o['total'], $o['male'], $o['female'], round($o['total'] / max(1, $v['pop']) * 100, 1)]);
+                    }
+                }
+            }
+            rewind($fh);
+
+            return $this->response->setHeader('Content-Type', 'text/csv; charset=utf-8')
+                ->setHeader('Content-Disposition', 'attachment; filename="occupation_report' . ($moo ? '_moo' . $moo : '') . '_' . date('Ymd') . '.csv"')
+                ->setBody(stream_get_contents($fh));
+        }
+        Pdpa::audit('PRINT_REPORT', 'occupation-report' . ($moo ? ' moo=' . $moo : ''));
+
+        return view('participation/occupation_report', ['data' => $data, 'moo' => $moo]);
+    }
+
     public function saveOccupations(int $id)
     {
         $r = $this->residents()->select('r.id, r.sample_code')->where('r.id', $id)->get()->getRowArray();

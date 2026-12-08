@@ -7,6 +7,7 @@ $routes->get('login', 'AuthController::login');
 $routes->post('login', 'AuthController::attempt');
 $routes->get('logout', 'AuthController::logout');
 $routes->get('manifest.json', 'SettingsController::manifest');
+$routes->get('app-icon/(:num)', 'SettingsController::appIcon/$1');
 
 $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('/', 'DashboardController::index');
@@ -17,6 +18,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('residents', 'SampleResidentController::index');
     // อาชีพ / การเข้าร่วมโครงการ (ปรับแก้ครั้งที่ 1)
     $routes->get('occupations', 'ParticipationController::occupations');
+    $routes->get('occupations/report', 'ParticipationController::occupationReport');
     $routes->get('participation', 'ParticipationController::projects');
     $routes->get('participation/search', 'ParticipationController::search', ['filter' => 'role:super_admin,registrar_analyst,field_officer']);
     $routes->post('participation/occupations/(:num)', 'ParticipationController::saveOccupations/$1', ['filter' => 'role:super_admin,registrar_analyst,field_officer']);
@@ -69,8 +71,11 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->post('access', 'IntegrationController::saveAccess');
         $routes->get('appearance', 'IntegrationController::appearance');
         $routes->post('appearance', 'IntegrationController::saveAppearance');
+        $routes->get('history', 'IntegrationController::history');
+        $routes->post('history/(:num)/restore', 'IntegrationController::restoreHistory/$1');
         $routes->get('display', 'IntegrationController::display');
         $routes->post('display', 'IntegrationController::saveDisplay');
+        $routes->post('display/preview', 'IntegrationController::previewDisplay');
         $routes->get('menu', 'IntegrationController::menu');
         $routes->post('menu', 'IntegrationController::saveMenu');
         $routes->post('menu/reset', 'IntegrationController::resetMenu');

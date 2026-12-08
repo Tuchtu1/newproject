@@ -398,7 +398,61 @@
   window.addEventListener("resize", () => { if (innerWidth === autoW) return; autoW = innerWidth; clearTimeout(autoT); autoT = setTimeout(App.autoLayout, 200); });
   window.addEventListener("load", () => App.autoLayout());
 
+  /* ---------- ติดตั้งเป็นแอป (PWA) ----------
+     Android/Chrome/Edge: ใช้ beforeinstallprompt · iPhone/iPad (Safari): ไม่มี prompt → บอกวิธีกด “เพิ่มไปยังหน้าจอโฮม”
+     ปุ่ม/แถบที่มี data-install จะแสดงเมื่อติดตั้งได้ และซ่อนเมื่อเปิดจากแอปที่ติดตั้งแล้ว */
+  App.isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  App.isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  App.showInstall = (on) => on && App.isStandalone() ? null : document.querySelectorAll("[data-install]").forEach((e) => { e.hidden = !on || (e.hasAttribute("data-install-dismiss") && localStorage.getItem("install-dismiss") === "1"); });
+  // ไม่เรียก preventDefault() — ให้ Chrome แสดงแถบติดตั้งของตัวเองได้ (มือถือ) และเก็บ event ไว้ใช้กับปุ่ม “ติดตั้งแอป” ของระบบด้วย
+  window.addEventListener("beforeinstallprompt", (e) => { App._bip = e; App.showInstall(true); });
+  window.addEventListener("appinstalled", () => { App._bip = null; App.showInstall(false); App.toast("ติดตั้งแอปแล้ว — เปิดได้จากไอคอนบนหน้าจอ", "success"); });
+  App.install = async () => {
+    if (App._bip) {
+      App._bip.prompt();
+      const r = await App._bip.userChoice.catch(() => ({}));
+      App._bip = null;
+      if (r.outcome === "accepted") App.showInstall(false);
+      return;
+    }
+    App.installHelp();
+  };
+  /* หน้าต่างวิธีติดตั้ง (เมื่อเบราว์เซอร์ไม่มีปุ่มติดตั้งอัตโนมัติ) — แสดงวิธีของเครื่องที่ใช้อยู่ก่อน */
+  App.installHelp = () => {
+    const ua = navigator.userAgent;
+    const os = App.isIOS() ? "ios" : /android/i.test(ua) ? "android" : "desktop";
+    const nm = (document.querySelector('meta[name="apple-mobile-web-app-title"]') || {}).content || document.title;
+    const icon = App.url("app-icon/192");
+    const S = {
+      ios: ["iPhone / iPad (Safari)", ["เปิดเว็บนี้ด้วย <b>Safari</b> (ถ้าเปิดจาก LINE/Facebook ให้กด “เปิดใน Safari” ก่อน)", "แตะปุ่ม <b>แชร์</b> <span class='ih-k'>⬆︎</span> ที่แถบด้านล่าง (iPad อยู่ด้านบนขวา)", "เลื่อนลงแล้วแตะ <b>“เพิ่มไปยังหน้าจอโฮม”</b>", "แตะ <b>“เพิ่ม”</b> — ไอคอนแอปจะอยู่บนหน้าจอโฮม"]],
+      android: ["มือถือ Android (Chrome)", ["เปิดเว็บนี้ด้วย <b>Chrome</b> (ถ้าเปิดจาก LINE ให้กด ⋮ → “เปิดในเบราว์เซอร์” ก่อน)", "แตะเมนู <span class='ih-k'>⋮</span> มุมบนขวา", "แตะ <b>“ติดตั้งแอป”</b> หรือ <b>“เพิ่มลงในหน้าจอหลัก”</b>", "แตะ <b>“ติดตั้ง”</b> — ไอคอนแอปจะอยู่บนหน้าจอหลัก"]],
+      desktop: ["คอมพิวเตอร์ (Chrome / Edge)", ["ดูที่ช่องที่อยู่เว็บ (URL) ด้านบน — คลิกไอคอน <b>ติดตั้ง</b> <span class='ih-k'>⊕</span> ทางขวาของช่อง", "หรือคลิกเมนู <span class='ih-k'>⋮</span> / <span class='ih-k'>…</span> → <b>“ติดตั้ง " + nm + "”</b> (Edge: แอป → ติดตั้งไซต์นี้เป็นแอป)", "คลิก <b>“ติดตั้ง”</b> — แอปจะเปิดเป็นหน้าต่างของตัวเองและมีไอคอนบนเดสก์ท็อป/แถบงาน"]],
+    };
+    const block = (k, open) => `<details class="ih-sec" ${open ? "open" : ""}><summary>${S[k][0]}${open ? " <span class='ih-tag'>เครื่องนี้</span>" : ""}</summary><ol>${S[k][1].map((t) => `<li>${t}</li>`).join("")}</ol></details>`;
+    let el = document.getElementById("install-help");
+    if (el) el.remove();
+    el = document.createElement("div");
+    el.id = "install-help";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-label", "วิธีติดตั้งแอป");
+    el.innerHTML = `<div class="ih-back"></div><div class="ih-card">
+      <div class="ih-head"><img src="${icon}" alt=""><div><div class="ih-title">ติดตั้งเป็นแอปบนเครื่องนี้</div><div class="ih-sub">เปิดจากไอคอนบนหน้าจอได้ทันที เต็มจอ ใช้สำรวจแบบออฟไลน์ได้</div></div><button type="button" class="ih-x" aria-label="ปิด">✕</button></div>
+      <div class="ih-body">${block(os, true)}${["android", "ios", "desktop"].filter((k) => k !== os).map((k) => block(k, false)).join("")}
+      <p class="ih-note">ติดตั้งครั้งเดียว ข้อมูลและการเข้าสู่ระบบใช้ร่วมกับเว็บนี้ · ถ้าไม่เห็นเมนูติดตั้ง แสดงว่าเบราว์เซอร์นี้ไม่รองรับ ให้เปิดด้วย Chrome / Edge / Safari</p></div>
+      <div class="ih-foot"><button type="button" class="btn-primary ih-ok">เข้าใจแล้ว</button></div></div>`;
+    const close = () => el.remove();
+    el.querySelector(".ih-back").onclick = close;
+    el.querySelector(".ih-x").onclick = close;
+    el.querySelector(".ih-ok").onclick = close;
+    document.addEventListener("keydown", function esc(e) { if (e.key === "Escape") { close(); document.removeEventListener("keydown", esc); } });
+    document.body.appendChild(el);
+    el.querySelector(".ih-ok").focus();
+  };
+  App.dismissInstall = () => { localStorage.setItem("install-dismiss", "1"); document.querySelectorAll("[data-install-dismiss]").forEach((e) => (e.hidden = true)); };
+
   document.addEventListener("DOMContentLoaded", () => {
+    App.showInstall(!App.isStandalone()); // ปุ่มติดตั้งแสดงเสมอ (ยกเว้นเปิดจากแอปที่ติดตั้งแล้ว) — กดแล้วติดตั้งทันทีหรือบอกวิธี
     App.hideCols();
     App.autoLayout();
     App.initMotion();

@@ -68,7 +68,11 @@
 <div class="mt-4"<?= hide_attr('villages.d_occ', 'หน้ารายหมู่บ้าน › กราฟอาชีพ') ?>>
     <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
         <div><h3 class="text-lg font-semibold">อาชีพของคนในหมู่บ้าน</h3><p class="text-sm muted">ประเภทอาชีพ → อาชีพ · คนหนึ่งทำได้หลายอาชีพ (อาชีพหลัก 1 + อาชีพรอง) · ประชากร <?= nf($occ['people']) ?> คน</p></div>
-        <a href="<?= site_url('participation/occupations') ?>" class="text-sm underline">ดูหน้าอาชีพทั้งหมด →</a>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="<?= site_url('occupations/report') ?>?moo=<?= (int) $v['moo_no'] ?>" target="_blank" class="btn-ghost !py-1.5 !px-3 text-xs"><?= icon('printer', 'w-4 h-4') ?>รายงาน PDF</a>
+            <a href="<?= site_url('occupations/report') ?>?format=csv&moo=<?= (int) $v['moo_no'] ?>" class="btn-ghost !py-1.5 !px-3 text-xs"><?= icon('download', 'w-4 h-4') ?>Excel</a>
+            <a href="<?= site_url('occupations') ?>" class="text-sm underline">ดูหน้าอาชีพทั้งหมด →</a>
+        </div>
     </div>
     <div class="grid xl:grid-cols-2 gap-4">
         <?= chart_card('vOccCat', 'คนในหมู่บ้านทำอาชีพประเภทใดบ้าง?', [
